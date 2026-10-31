@@ -36,6 +36,7 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         "catppuccin-mocha.toml",
         include_str!("../skins/catppuccin-mocha.toml"),
     ),
+    ("e-ink.toml", include_str!("../skins/e-ink.toml")),
     (
         "everforest-dark.toml",
         include_str!("../skins/everforest-dark.toml"),
@@ -648,6 +649,7 @@ mod tests {
                 "Dark Orange",
                 "Adwaita",
                 "Catppuccin Mocha",
+                "E-Ink",
                 "Everforest Dark",
                 "Rosé Pine Dawn",
                 "Steam Classic"
@@ -696,6 +698,7 @@ mod tests {
                 "Adwaita",
                 "Catppuccin Mocha",
                 "Dark Orange",
+                "E-Ink",
                 "Everforest Dark",
                 "Rosé Pine Dawn",
                 "Steam Classic"

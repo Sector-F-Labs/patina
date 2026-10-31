@@ -21,6 +21,7 @@ The format began as UnAmp's skins (UnAmp ADR-0024) and moved here in
 | **Adwaita** | Patina's [`skins/adwaita.toml`](../skins/adwaita.toml), in every app | GNOME's libadwaita colours, light or dark as the desktop's style is, to sit beside GTK 4 apps |
 | **Dark Orange** | Patina's [`skins/dark-orange.toml`](../skins/dark-orange.toml), in every app | Yaru-style dark greys and Ubuntu orange, the look Photograph was built in |
 | **Catppuccin Mocha** | Patina's [`skins/catppuccin-mocha.toml`](../skins/catppuccin-mocha.toml), in every app | Catppuccin's darkest flavour: blue-violet darks, a pastel mauve accent |
+| **E-Ink** | Patina's [`skins/e-ink.toml`](../skins/e-ink.toml), in every app | Pure white and black, square corners, no shadows or colour, for e-ink displays |
 | **Everforest Dark** | Patina's [`skins/everforest-dark.toml`](../skins/everforest-dark.toml), in every app | The Everforest palette: soft green-tinted dark greys, a muted green accent |
 | **Rosé Pine Dawn** | Patina's [`skins/rose-pine-dawn.toml`](../skins/rose-pine-dawn.toml), in every app | Rosé Pine's light variant: warm parchment, a pine-blue accent |
 | **Steam Classic** | Patina's [`skins/steam-classic.toml`](../skins/steam-classic.toml), in every app | The olive-green VGUI look of the 2003–2008 Steam client, square corners; its comments document the format |
