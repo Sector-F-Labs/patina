@@ -40,6 +40,10 @@ pressed = "#3E4637"
 text = "#D8DED3"
 text_hover = "#FFFFFF"
 
+# The desktop bar and the menus that match it (VGUI was square).
+[bar]
+corner_radius = 0
+
 # The app's own window frame.
 [window]
 title_bar = "#3E4637"

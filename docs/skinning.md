@@ -118,6 +118,12 @@ When `title_bar` differs from `colors.background`, the bar's own menus and butto
 `title_text`, with `[window.controls]` hover and pressed fills, so they read on the bar's colour
 (as in Calendar and Notebook). Their menus open in the skin's normal colours.
 
+### `[bar]`: the desktop bar
+
+| Key | Used for |
+|---|---|
+| `corner_radius` | The corners of the bar's islands and of the desktop's menus and popups, in px; `0` is square. The compositor's `[gaps] radius` when unset. |
+
 ### `[window.controls]`: minimise, maximise, close
 
 These are skinned separately from `[controls]`, so the window buttons can look like a title bar's

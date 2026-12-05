@@ -13,6 +13,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `[bar] corner_radius` in a skin, and `Skin::bar` (`BarSkin`): the rounding of the desktop bar and
+  its menus, so a skin can square them (Steam Classic does). Nothing to change in an app.
 - `frame::shadow::request` works on FreeBSD too, where it asked for nothing: the window's shadow was
   gated on Linux, though it's only the Wayland protocol and `memfd_create`, which FreeBSD has. Nothing
   to change in an app.

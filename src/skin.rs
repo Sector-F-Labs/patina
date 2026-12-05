@@ -73,6 +73,9 @@ pub struct Skin {
     pub controls: Controls,
     #[serde(default)]
     pub window: WindowSkin,
+    /// The desktop bar and the menus that match it.
+    #[serde(default)]
+    pub bar: BarSkin,
     /// The `[app.*]` sections, unread until an app asks for its own.
     #[serde(default)]
     pub app: toml::Table,
@@ -124,6 +127,14 @@ pub struct Controls {
     /// drag values, selectable labels), `[across, down]` in px; 10 by 5, the title
     /// bar's, when unset. `[4, 1]` is egui's.
     pub button_padding: Option<[f32; 2]>,
+}
+
+/// The desktop bar, and the menus and popups that share its corners.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct BarSkin {
+    /// Corner rounding of the bar's islands and of the desktop's menus, in px; `0` is square.
+    /// The compositor's `[gaps] radius` when unset.
+    pub corner_radius: Option<u8>,
 }
 
 /// The app's own window frame: its title bar, edge and corners.
@@ -191,6 +202,7 @@ impl Skin {
             colors: Colors::default(),
             controls: Controls::default(),
             window: WindowSkin::default(),
+            bar: BarSkin::default(),
             app: toml::Table::new(),
             path: None,
             warnings: Vec::new(),
