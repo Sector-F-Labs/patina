@@ -8,7 +8,7 @@
 //! Moving and resizing are handed to the compositor (`StartDrag`,
 //! `BeginResize`), so snapping and tiling behave as with a native frame.
 //!
-//! An app wires it up in six places:
+//! An app wires it up in six places, and a seventh if it takes drops:
 //!
 //! 1. [`viewport`] on the `ViewportBuilder`, to drop the system frame;
 //! 2. [`header_frame`] and [`TitleBar`] in the top panel;
@@ -17,8 +17,11 @@
 //!    desktop;
 //! 5. [`release_grab`] from `App::raw_input_hook`;
 //! 6. [`shadow::request`] from `App::ui`, with eframe's `Frame`, for the drop
-//!    shadow (the window draws its own frame, so nothing else gives it one).
+//!    shadow (the window draws its own frame, so nothing else gives it one);
+//! 7. optionally [`drops::receive`] from `App::ui`, to take text and files dragged
+//!    in from other apps on Wayland, which winit doesn't (`release_grab` hands them on).
 
+pub mod drops;
 pub mod shadow;
 
 use egui::{Color32, CursorIcon, Id, Order, ResizeDirection, Sense, Stroke, ViewportCommand, vec2};
@@ -823,6 +826,7 @@ fn hand_to_compositor(ctx: &egui::Context, command: ViewportCommand) {
 /// next frame's input (see `hand_to_compositor`). Call from
 /// `App::raw_input_hook`.
 pub fn release_grab(ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+    drops::deliver(ctx, raw_input);
     let Some(pos) = ctx.data_mut(|d| d.remove_temp::<egui::Pos2>(grab_id())) else {
         return;
     };

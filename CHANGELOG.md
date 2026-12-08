@@ -13,6 +13,11 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `frame::drops::receive(ctx, frame)`: text and files dragged in from other apps on Wayland, which
+  winit doesn't take. Call it from `App::ui` next to `shadow::request` (once per window; later calls
+  do nothing); `frame::release_grab`, already in `raw_input_hook`, hands them to egui: files as
+  `dropped_files`, text as an `Event::Paste` the focused text field inserts. An app that takes drops
+  itself (Files, Teleprinter) doesn't call it.
 - `[bar] corner_radius` in a skin, and `Skin::bar` (`BarSkin`): the rounding of the desktop bar and
   its menus, so a skin can square them (Steam Classic does). Nothing to change in an app.
 - `frame::shadow::request` works on FreeBSD too, where it asked for nothing: the window's shadow was
