@@ -26,7 +26,8 @@ pub struct EmbedResponse {
 
 /// Languages offered for code blocks; any other fence tag is kept and shown.
 const LANGUAGES: &[(&str, &str)] = &[
-    ("", "Plain text"),
+    // Named in the desktop's language: `language_name`.
+    ("", ""),
     ("bash", "Bash"),
     ("c", "C"),
     ("cpp", "C++"),
@@ -158,13 +159,13 @@ pub fn table(
     if editable {
         ui.add_space(2.0);
         ui.horizontal(|ui| {
-            if ui.small_button("+ Row").clicked() {
+            if ui.small_button(crate::fl!("table-add-row")).clicked() {
                 command = Some(TableCommand::InsertRow(table.rows.len()));
             }
-            if ui.small_button("+ Column").clicked() {
+            if ui.small_button(crate::fl!("table-add-column")).clicked() {
                 command = Some(TableCommand::InsertColumn(table.columns()));
             }
-            ui.label(RichText::new("Right-click a cell for more").weak().small());
+            ui.label(RichText::new(crate::fl!("table-more-hint")).weak().small());
         });
     }
     if let Some(cmd) = command {
@@ -379,7 +380,7 @@ fn show_cell(
     if cell.header {
         edit = edit
             .text_color(ui.visuals().strong_text_color())
-            .hint_text("Heading");
+            .hint_text(crate::fl!("table-heading-hint"));
     }
     let response = ui.add(edit);
     result.changed = response.changed();
@@ -569,7 +570,7 @@ fn table_menu(
 ) -> Option<TableCommand> {
     let mut cmd = None;
     if let Some(cell) = rendered {
-        if ui.button("Edit Cell").clicked() {
+        if ui.button(crate::fl!("table-edit-cell")).clicked() {
             ui.data_mut(|d| {
                 d.insert_temp(cell.with("editing"), true);
                 d.insert_temp(cell.with("focus"), true);
@@ -578,32 +579,32 @@ fn table_menu(
         }
         ui.separator();
     }
-    if r > 0 && ui.button("Insert Row Above").clicked() {
+    if r > 0 && ui.button(crate::fl!("table-insert-row-above")).clicked() {
         cmd = Some(TableCommand::InsertRow(r));
     }
-    if ui.button("Insert Row Below").clicked() {
+    if ui.button(crate::fl!("table-insert-row-below")).clicked() {
         cmd = Some(TableCommand::InsertRow(r + 1));
     }
-    if r > 0 && table.rows.len() > 2 && ui.button("Delete Row").clicked() {
+    if r > 0 && table.rows.len() > 2 && ui.button(crate::fl!("table-delete-row")).clicked() {
         cmd = Some(TableCommand::DeleteRow(r));
     }
     ui.separator();
-    if ui.button("Insert Column Left").clicked() {
+    if ui.button(crate::fl!("table-insert-column-left")).clicked() {
         cmd = Some(TableCommand::InsertColumn(c));
     }
-    if ui.button("Insert Column Right").clicked() {
+    if ui.button(crate::fl!("table-insert-column-right")).clicked() {
         cmd = Some(TableCommand::InsertColumn(c + 1));
     }
-    if table.columns() > 1 && ui.button("Delete Column").clicked() {
+    if table.columns() > 1 && ui.button(crate::fl!("table-delete-column")).clicked() {
         cmd = Some(TableCommand::DeleteColumn(c));
     }
     ui.separator();
-    ui.menu_button("Align Column", |ui| {
+    ui.menu_button(crate::fl!("table-align-column"), |ui| {
         for (align, label) in [
-            (Align::None, "Default"),
-            (Align::Left, "Left"),
-            (Align::Center, "Centre"),
-            (Align::Right, "Right"),
+            (Align::None, crate::fl!("table-align-default")),
+            (Align::Left, crate::fl!("table-align-left")),
+            (Align::Center, crate::fl!("table-align-centre")),
+            (Align::Right, crate::fl!("table-align-right")),
         ] {
             if ui.radio(table.align[c] == align, label).clicked() {
                 cmd = Some(TableCommand::Align(c, align));
@@ -611,10 +612,19 @@ fn table_menu(
         }
     });
     ui.separator();
-    if ui.button("Delete Table").clicked() {
+    if ui.button(crate::fl!("table-delete")).clicked() {
         cmd = Some(TableCommand::DeleteTable);
     }
     cmd
+}
+
+/// A code block language's name as shown: the untagged one is "Plain text", translated.
+fn language_name(name: &str) -> String {
+    if name.is_empty() {
+        crate::fl!("code-plain-text")
+    } else {
+        name.to_string()
+    }
 }
 
 fn apply(table: &mut Table, cmd: TableCommand) {
@@ -659,12 +669,13 @@ pub fn code(
                 .iter()
                 .find(|(tag, _)| tag == lang)
                 .map_or(lang.as_str(), |(_, name)| name);
+            let shown = language_name(shown);
             if !editable {
                 ui.label(RichText::new(shown).weak().small());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .small_button("Copy")
-                        .on_hover_text("Copy the code")
+                        .small_button(crate::fl!("code-copy"))
+                        .on_hover_text(crate::fl!("code-copy-hint"))
                         .clicked()
                     {
                         ui.ctx().copy_text(code.clone());
@@ -676,7 +687,7 @@ pub fn code(
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
                     for (tag, name) in LANGUAGES {
-                        if ui.selectable_label(lang == tag, *name).clicked() && lang != tag {
+                        if ui.selectable_label(lang == tag, language_name(name)).clicked() && lang != tag {
                             *lang = tag.to_string();
                             out.changed = true;
                         }
@@ -684,15 +695,15 @@ pub fn code(
                 });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui
-                    .small_button("Delete")
-                    .on_hover_text("Delete this code block")
+                    .small_button(crate::fl!("code-delete"))
+                    .on_hover_text(crate::fl!("code-delete-hint"))
                     .clicked()
                 {
                     out.delete = true;
                 }
                 if ui
-                    .small_button("Copy")
-                    .on_hover_text("Copy the code")
+                    .small_button(crate::fl!("code-copy"))
+                    .on_hover_text(crate::fl!("code-copy-hint"))
                     .clicked()
                 {
                     ui.ctx().copy_text(code.clone());
@@ -745,7 +756,7 @@ pub fn image(
         .strip_prefix("file://")
         .is_some_and(|path| !Path::new(path).exists());
     let shown = if missing {
-        let text = RichText::new(format!("Image not found: {}", image.src)).weak();
+        let text = RichText::new(crate::fl!("image-not-found", src = image.src.as_str())).weak();
         egui::Frame::group(ui.style())
             .show(ui, |ui| {
                 ui.add(egui::Label::new(text).sense(egui::Sense::click()))
@@ -768,7 +779,7 @@ pub fn image(
     };
     let shown_width = shown.rect.width();
     shown.on_hover_text(hint).context_menu(|ui| {
-        if ui.button("Open Image").clicked() {
+        if ui.button(crate::fl!("image-open")).clicked() {
             // A local file in the image viewer, not the web browser.
             match uri.strip_prefix("file://") {
                 Some(path) => {
@@ -778,13 +789,13 @@ pub fn image(
             }
             ui.close();
         }
-        if ui.button("Copy Image Path").clicked() {
+        if ui.button(crate::fl!("image-copy-path")).clicked() {
             ui.ctx().copy_text(image.src.clone());
             ui.close();
         }
         if editable {
             ui.separator();
-            if ui.button("Remove Image").clicked() {
+            if ui.button(crate::fl!("image-remove")).clicked() {
                 out.delete = true;
                 ui.close();
             }
@@ -804,7 +815,7 @@ pub fn image(
     let alt = ui.add(
         egui::TextEdit::singleline(&mut image.alt)
             .id(id.with("alt"))
-            .hint_text("Add a description")
+            .hint_text(crate::fl!("image-description-hint"))
             .font(egui::TextStyle::Small)
             .text_color(ui.visuals().weak_text_color())
             .frame(egui::Frame::NONE)

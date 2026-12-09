@@ -29,6 +29,10 @@ emoji = ["dep:ttf-parser", "dep:image"]
 
 [dependencies]
 egui = "0.35"
+# Wording in Fluent files, checked at compile time and embedded (patina::i18n, ADR-0037).
+i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10"
+rust-embed = { version = "8", features = ["debug-embed"] }
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
 egui_extras = { version = "0.35", features = ["file", "image", "gif", "webp", "svg_text"], optional = true }
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"], optional = true }

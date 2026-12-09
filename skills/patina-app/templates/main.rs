@@ -2,6 +2,9 @@
 
 mod app;
 
+// The wording in i18n/en-GB/APP_PKG.ftl, for patina::fl! (Patina's ADR-0037).
+patina::i18n!();
+
 fn main() -> eframe::Result {
     let custom_frame = true; // from the app's config: `!config.system_title_bar`
     let options = eframe::NativeOptions {

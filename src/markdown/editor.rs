@@ -89,61 +89,61 @@ fn context_menu(
         item(
             ui,
             has_selection,
-            "Copy",
+            &crate::fl!("edit-copy"),
             "Ctrl+C",
             MenuAction::Clipboard(Clipboard::Copy),
         );
-        item(ui, true, "Select All", "Ctrl+A", MenuAction::SelectAll);
+        item(ui, true, &crate::fl!("edit-select-all"), "Ctrl+A", MenuAction::SelectAll);
         return;
     }
     item(
         ui,
         has_selection,
-        "Cut",
+        &crate::fl!("edit-cut"),
         "Ctrl+X",
         MenuAction::Clipboard(Clipboard::Cut),
     );
     item(
         ui,
         has_selection,
-        "Copy",
+        &crate::fl!("edit-copy"),
         "Ctrl+C",
         MenuAction::Clipboard(Clipboard::Copy),
     );
     item(
         ui,
         true,
-        "Paste",
+        &crate::fl!("edit-paste"),
         "Ctrl+V",
         MenuAction::Clipboard(Clipboard::Paste),
     );
     ui.separator();
-    item(ui, true, "Bold", "Ctrl+B", MenuAction::Inline(Inline::Bold));
+    item(ui, true, &crate::fl!("edit-bold"), "Ctrl+B", MenuAction::Inline(Inline::Bold));
     item(
         ui,
         true,
-        "Italic",
+        &crate::fl!("edit-italic"),
         "Ctrl+I",
         MenuAction::Inline(Inline::Italic),
     );
     item(
         ui,
         true,
-        "Strikethrough",
+        &crate::fl!("edit-strikethrough"),
         "Ctrl+Shift+X",
         MenuAction::Inline(Inline::Strike),
     );
-    item(ui, true, "Code", "Ctrl+E", MenuAction::Inline(Inline::Code));
+    item(ui, true, &crate::fl!("edit-code"), "Ctrl+E", MenuAction::Inline(Inline::Code));
     ui.separator();
     let code_label = if has_selection {
-        "Make Code Block"
+        crate::fl!("edit-make-code-block")
     } else {
-        "Code Block"
+        crate::fl!("edit-code-block")
     };
-    item(ui, true, code_label, "", MenuAction::CodeBlock);
-    item(ui, true, "Insert Table", "", MenuAction::InsertTable);
+    item(ui, true, &code_label, "", MenuAction::CodeBlock);
+    item(ui, true, &crate::fl!("edit-insert-table"), "", MenuAction::InsertTable);
     ui.separator();
-    item(ui, true, "Select All", "Ctrl+A", MenuAction::SelectAll);
+    item(ui, true, &crate::fl!("edit-select-all"), "Ctrl+A", MenuAction::SelectAll);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

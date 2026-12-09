@@ -84,10 +84,12 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     bar: Color32,
     span: Option<egui::Rangef>,
     id: Id,
-    new_hint: &'a str,
+    /// `None`: "New Tab (Ctrl+T)" in the desktop's language.
+    new_hint: Option<&'a str>,
     new_tab: bool,
     closable: bool,
-    noun: &'a str,
+    /// `None`: "Tab" in the desktop's language.
+    noun: Option<&'a str>,
     icons: Option<&'a [Option<egui::TextureId>]>,
     label: TabLabel,
     menu: Option<&'a mut TabMenu<'a>>,
@@ -115,10 +117,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             bar: style.title_bar,
             span: None,
             id: Id::new("patina_tabs"),
-            new_hint: "New Tab (Ctrl+T)",
+            new_hint: None,
             new_tab: true,
             closable: true,
-            noun: "Tab",
+            noun: None,
             icons: None,
             label: TabLabel::Title,
             menu: None,
@@ -246,9 +248,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
     }
 
     /// What a tab is, for the menu and the close button: "Close Tab" by
-    /// default, "Close Window" with `noun("Window")`.
+    /// default, "Close Window" with `noun("Window")`. Pass it translated (`fl!`).
     pub fn noun(mut self, noun: &'a str) -> Self {
-        self.noun = noun;
+        self.noun = Some(noun);
         self
     }
 
@@ -268,7 +270,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
 
     /// The `+` tab's tooltip.
     pub fn new_hint(mut self, hint: &'a str) -> Self {
-        self.new_hint = hint;
+        self.new_hint = Some(hint);
         self
     }
 
@@ -312,7 +314,8 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         } else {
             ((ui.available_width() - plus - launchers as f32 * ICON_TAB) / n).clamp(48.0, 200.0)
         };
-        let close_label = format!("Close {}", self.noun);
+        let noun = self.noun.map_or_else(|| crate::fl!("tab-noun"), str::to_string);
+        let close_label = crate::fl!("tab-close", noun = noun.as_str());
         let sense = if moved.is_some() {
             egui::Sense::click_and_drag()
         } else {
@@ -376,7 +379,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 }
             } else if self.new_tab || self.closable || menu.is_some() {
                 response.context_menu(|ui| {
-                    if self.new_tab && ui.button(format!("New {}", self.noun)).clicked() {
+                    if self.new_tab && ui.button(crate::fl!("tab-new", noun = noun.as_str())).clicked() {
                         action = Some(TabAction::New);
                         ui.close();
                     }
@@ -436,7 +439,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 egui::Sense::click(),
                 look,
             )
-            .on_hover_text(self.new_hint)
+            .on_hover_text(self.new_hint.map_or_else(|| crate::fl!("tab-new-hint"), str::to_string))
             .clicked()
             {
                 action = Some(TabAction::New);

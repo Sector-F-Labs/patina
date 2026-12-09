@@ -398,7 +398,7 @@ impl<'a> TitleBar<'a> {
             let mut buttons = child(ui, row, egui::Layout::right_to_left(egui::Align::Center));
             buttons.spacing_mut().item_spacing.x = 4.0;
             if button(&mut buttons, &style.controls, Button::Close)
-                .on_hover_text("Close")
+                .on_hover_text(crate::fl!("window-close"))
                 .clicked()
             {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -406,9 +406,9 @@ impl<'a> TitleBar<'a> {
             if can_minimise_and_maximise() {
                 let max = maximized(&ctx);
                 let (kind, tip) = if max {
-                    (Button::Restore, "Restore")
+                    (Button::Restore, crate::fl!("window-restore"))
                 } else {
-                    (Button::Maximize, "Maximise")
+                    (Button::Maximize, crate::fl!("window-maximise"))
                 };
                 if button(&mut buttons, &style.controls, kind)
                     .on_hover_text(tip)
@@ -418,7 +418,7 @@ impl<'a> TitleBar<'a> {
                 }
                 if minimise
                     && button(&mut buttons, &style.controls, Button::Minimize)
-                        .on_hover_text("Minimise")
+                        .on_hover_text(crate::fl!("window-minimise"))
                         .clicked()
                 {
                     minimise_window(&ctx);
@@ -613,17 +613,17 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
     const GAP: f32 = 9.0;
     const INSET: f32 = 14.0;
     let can = can_minimise_and_maximise();
-    let lights: &[(Button, Color32, &str)] = &[
-        (Button::Close, Color32::from_rgb(0xff, 0x5f, 0x57), "Close"),
+    let lights: &[(Button, Color32, String)] = &[
+        (Button::Close, Color32::from_rgb(0xff, 0x5f, 0x57), crate::fl!("window-close")),
         (
             Button::Minimize,
             Color32::from_rgb(0xfe, 0xbc, 0x2e),
-            "Minimise",
+            crate::fl!("window-minimise"),
         ),
         (
             Button::Maximize,
             Color32::from_rgb(0x28, 0xc8, 0x40),
-            "Maximise",
+            crate::fl!("window-maximise"),
         ),
     ];
     let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
@@ -659,10 +659,10 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
         let resp = ui
             .interact(
                 rect.expand2(vec2(GAP / 2.0, 6.0)),
-                Id::new(("mac_light", *tip)),
+                Id::new(("mac_light", tip.as_str())),
                 Sense::click(),
             )
-            .on_hover_text(*tip);
+            .on_hover_text(tip.as_str());
         let fill = if !focused && !over {
             // A window that isn't in front greys its lights.
             Color32::from_gray(0x80)
@@ -723,19 +723,19 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
 
 fn window_menu(ui: &mut egui::Ui, ctx: &egui::Context) {
     if can_minimise_and_maximise() {
-        if ui.button("Minimise").clicked() {
+        if ui.button(crate::fl!("window-minimise")).clicked() {
             minimise_window(ctx);
         }
         let max = maximized(ctx);
         if ui
-            .button(if max { "Restore" } else { "Maximise" })
+            .button(if max { crate::fl!("window-restore") } else { crate::fl!("window-maximise") })
             .clicked()
         {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
         }
         ui.separator();
     }
-    if ui.button("Close").clicked() {
+    if ui.button(crate::fl!("window-close")).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
 }

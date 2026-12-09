@@ -48,19 +48,19 @@ impl App {
     /// Left side of the title bar: word menus, never a hamburger
     /// (Patina's ADR-0006). Add Edit, View and the app's own before Skins.
     fn menus(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        ui.menu_button("File", |ui| {
-            if ui.add(egui::Button::new("Quit").shortcut_text("Ctrl+Q")).clicked() {
+        ui.menu_button(patina::fl!("menu-file"), |ui| {
+            if ui.add(egui::Button::new(patina::fl!("menu-quit")).shortcut_text("Ctrl+Q")).clicked() {
                 actions.push(Action::Quit);
                 ui.close();
             }
         });
-        ui.menu_button("View", |ui| {
+        ui.menu_button(patina::fl!("menu-view"), |ui| {
             let mut system = !self.custom_frame;
-            if ui.checkbox(&mut system, "System Title Bar").changed() {
+            if ui.checkbox(&mut system, patina::fl!("menu-system-title-bar")).changed() {
                 actions.push(Action::SystemTitleBar(system));
             }
         });
-        ui.menu_button("Skins", |ui| {
+        ui.menu_button(patina::fl!("menu-skins"), |ui| {
             let current = self.skin().name.clone();
             for skin in &self.skins {
                 if ui.radio(skin.name == current, &skin.name).clicked() {
@@ -115,7 +115,7 @@ impl eframe::App for App {
                 ..Default::default()
             }))
             .show(ui, |ui| {
-                ui.label("Hello from a Patina app");
+                ui.label(patina::fl!("hello"));
             });
 
         if self.custom_frame {

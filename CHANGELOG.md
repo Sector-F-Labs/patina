@@ -11,7 +11,25 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Upgrading
+
+- Nothing has to change to build. To put the app's wording in a Fluent file (ADR-0037): add
+  `i18n.toml` beside `Cargo.toml` (`fallback_language = "en-GB"`, and `assets_dir = "i18n"` under
+  `[fluent]`), put the messages in `i18n/en-GB/<package>.ftl` (the package's name, `_` for `-`),
+  call `patina::i18n!();` at the crate root, and replace each literal with `patina::fl!("id")`.
+  The skill's templates do all of this.
+- `TabStrip::noun` and `new_hint` take text the app has translated (`fl!`); the defaults, "Tab"
+  and "New Tab (Ctrl+T)", are now in the desktop's language.
+
 ### Added
+
+- `patina::i18n`: wording in Fluent files (ADR-0037). `patina::i18n!()` embeds the crate's
+  `i18n/` folder and picks the language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`;
+  `patina::fl!("id", arg = value)` looks a message up, and fails to compile if the id isn't in
+  the English file or its arguments differ. A message a translation lacks is shown in English.
+- Patina's own wording (the window buttons and window menu, tabs, the folder tree, the markdown
+  editor's menus, tables, code blocks and images) is in `i18n/en-GB/patina_ui.ftl`, so it can be
+  translated. The English is unchanged.
 
 - `frame::drops::receive(ctx, frame)`: text and files dragged in from other apps on Wayland, which
   winit doesn't take. Call it from `App::ui` next to `shadow::request` (once per window; later calls

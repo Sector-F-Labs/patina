@@ -1,0 +1,5 @@
+# Where Patina's wording is (patina::i18n, ADR-0037): i18n/<language>/patina_ui.ftl.
+fallback_language = "en-GB"
+
+[fluent]
+assets_dir = "i18n"

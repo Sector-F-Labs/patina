@@ -13,6 +13,7 @@
 //! - [`ime`]: stops the input method keeping an idle window repainting.
 //! - [`menu`]: menus, their items 24 high, and context menus in that style.
 //! - [`dialog`]: a row of buttons the size of the title bar's.
+//! - [`i18n`]: the wording in Fluent files, and translations; `i18n!` and `fl!`.
 //! - [`kinetic`]: a touchpad flick keeps scrolling after the fingers lift.
 //! - [`open`]: opens files and folders in the desktop's apps, not the browser.
 //! - [`emoji`] (feature `emoji`): colour emoji, which egui can't draw, as
@@ -27,6 +28,7 @@ pub mod emoji;
 pub mod frame;
 #[cfg(feature = "highlight")]
 pub mod highlight;
+pub mod i18n;
 pub mod ime;
 pub mod kinetic;
 #[cfg(feature = "markdown")]

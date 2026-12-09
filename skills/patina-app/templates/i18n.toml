@@ -1,0 +1,5 @@
+# Where the app's wording is (patina::i18n): i18n/<language>/APP_PKG.ftl.
+fallback_language = "en-GB"
+
+[fluent]
+assets_dir = "i18n"

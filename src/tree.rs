@@ -189,7 +189,7 @@ impl FolderTree {
         }
         let edit = crate::dialog::text_edit(ui, &mut self.filter)
             .id(id)
-            .hint_text("Filter files")
+            .hint_text(crate::fl!("tree-filter-hint"))
             .desired_width(f32::INFINITY);
         let resp = ui.add(edit);
         if resp.has_focus() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
@@ -424,10 +424,10 @@ impl FolderTree {
         if pending {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(egui::RichText::new("Looking…").weak().small());
+                ui.label(egui::RichText::new(crate::fl!("tree-looking")).weak().small());
             });
         } else if found.is_empty() {
-            ui.label(egui::RichText::new("Nothing matches").weak().small());
+            ui.label(egui::RichText::new(crate::fl!("tree-nothing-matches")).weak().small());
         }
         clicked
     }

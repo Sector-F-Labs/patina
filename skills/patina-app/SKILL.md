@@ -39,6 +39,7 @@ and [md-chat](https://github.com/Sector-F-Labs/md-chat).
 - `markdown` (cargo feature): a markdown editor and viewer, with highlighted code and images.
 - `highlight` (cargo feature): syntax highlighting.
 - `open`: open a file or folder in the desktop's app for it.
+- `i18n`: the app's wording in Fluent files, `patina::i18n!()` and `patina::fl!`.
 - `ime`: `drop_repeated_preedits`, for `App::raw_input_hook`.
 
 Prefer these to writing your own. When a second app wants a component, it moves into Patina
@@ -60,7 +61,9 @@ Start from the templates in `templates/` next to this file. They compile as they
    and read **Unreleased** in Patina's `CHANGELOG.md`.
 2. Copy `templates/main.rs` and `templates/app.rs` into `src/`, and replace `APP_NAME`
    (display name), `APP_BIN` (the binary) and `APP_ID` (a reverse-DNS id such as
-   `com.example.MyApp`).
+   `com.example.MyApp`). Copy `templates/i18n.toml` and `templates/i18n/` to the app's root,
+   and rename `APP_PKG.ftl` to the package's name with `_` for `-` (`my_app.ftl`): that file is
+   the app's wording.
 3. Copy `templates/Makefile` to the app's root and replace `APP_BIN`, and `APP_ENV` (the
    env-var prefix, e.g. `MYAPP`) in the screenshot target.
 4. Build the app's own panels in `app.rs`'s central panel, in its own modules.
@@ -103,6 +106,10 @@ Also call `patina::appearance::watch(&cc.egui_ctx)` once at start-up, and comput
 - **`Skin::apply` replaces the whole egui style.** Re-apply the app's own spacing after it.
 - **Offer "System Title Bar"** (`ViewportCommand::Decorations`) as an escape hatch.
 - **Clickable things are at least 24 px.** Menus use egui's own size (ADR-0022, ADR-0023).
+- **Words go in the Fluent file, not the code.** Every word the app shows is a message in
+  `i18n/en-GB/<package>.ftl`, shown with `patina::fl!("id")`; `fl!` won't compile with an id
+  the file lacks. British English is the source; a translation is a folder per language
+  (ADR-0037). Names that aren't words (Rust, Ctrl+Q) stay in the code.
 - **Never block the UI.** Do file and network I/O off the UI thread.
 - **Editing surfaces get a right-click menu:** Cut, Copy, Paste, Select All.
 - **Test egui code through egui:** build an `egui::Context`, feed `RawInput` events (real
