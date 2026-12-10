@@ -97,6 +97,7 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     own_tooltip: Option<&'a mut OwnTooltip<'a>>,
     moved: Option<&'a mut Moved<'a>>,
     launchers: &'a [bool],
+    groups: &'a [usize],
     separator: bool,
 }
 
@@ -128,6 +129,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             own_tooltip: None,
             moved: None,
             launchers: &[],
+            groups: &[],
             separator: true,
         }
     }
@@ -239,6 +241,18 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         self
     }
 
+    /// Which group each tab is in, by index: a line is drawn between tabs of different groups,
+    /// as a window list shows its virtual desktops. Tabs past the slice join the last group.
+    pub fn groups(mut self, groups: &'a [usize]) -> Self {
+        self.groups = groups;
+        self
+    }
+
+    /// Whether tab `i` starts a new group, after tab `i - 1`.
+    fn group_starts(&self, i: usize) -> bool {
+        i > 0 && self.groups.get(i).is_some_and(|g| self.groups.get(i - 1) != Some(g))
+    }
+
     /// Whether a line sets the tabs off from what's before them, as from a
     /// title bar's menus; on by default. Off for tabs that stand alone, as
     /// a window list of its own does.
@@ -293,7 +307,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         // The menus' text colour, and the panel's for the shown tab.
         let ink = ui.visuals().widgets.inactive.text_color();
         let mut action = None;
-        if self.separator {
+        // The item spacing a separator makes up to, kept from before the tabs zero it.
+        let gap = ui.spacing().item_spacing.x;
+        let draw_separator = |ui: &mut egui::Ui, gap: f32| {
             // The row's height, not the bar's that the tabs span, and as
             // far from the tabs in a menu bar, which has no item spacing.
             let size = egui::vec2(6.0, crate::frame::ROW_HEIGHT.min(ui.available_height()));
@@ -302,17 +318,22 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| ui.add(egui::Separator::default().vertical().spacing(6.0)),
             );
-            ui.add_space((8.0 - ui.spacing().item_spacing.x).max(0.0));
+            ui.add_space((8.0 - gap).max(0.0));
+        };
+        if self.separator {
+            draw_separator(ui, gap);
         }
         ui.spacing_mut().item_spacing.x = 0.0;
         let launchers = (0..self.titles.len()).filter(|&i| self.launcher(i)).count();
         let n = (self.titles.len() - launchers).max(1) as f32;
+        let breaks = (0..self.titles.len()).filter(|&i| self.group_starts(i)).count();
         let plus = if self.new_tab { PLUS } else { 0.0 };
         let icons_only = self.icons.is_some() && self.label == TabLabel::Icon;
         let width = if icons_only {
             ICON_TAB
         } else {
-            ((ui.available_width() - plus - launchers as f32 * ICON_TAB) / n).clamp(48.0, 200.0)
+            ((ui.available_width() - plus - launchers as f32 * ICON_TAB - breaks as f32 * 14.0) / n)
+                .clamp(48.0, 200.0)
         };
         let noun = self.noun.map_or_else(|| crate::fl!("tab-noun"), str::to_string);
         let close_label = crate::fl!("tab-close", noun = noun.as_str());
@@ -327,6 +348,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         for (i, title) in self.titles.iter().enumerate() {
             let title = title.as_ref();
             let launcher = self.launcher(i);
+            if self.group_starts(i) {
+                draw_separator(ui, 0.0);
+            }
             let (fill, ink) = if i == self.shown && !launcher {
                 (Some(shown), global.visuals.strong_text_color())
             } else {

@@ -23,6 +23,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `TabStrip::groups`: a line between tabs of different groups, as a window list shows its virtual
+  desktops.
 - `patina::i18n`: wording in Fluent files (ADR-0037). `patina::i18n!()` embeds the crate's
   `i18n/` folder and picks the language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`;
   `patina::fl!("id", arg = value)` looks a message up, and fails to compile if the id isn't in
