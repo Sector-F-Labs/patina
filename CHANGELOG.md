@@ -23,6 +23,10 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `highlight`: a Containerfile syntax of its own, in place of bat's Dockerfile: images, stages,
+  flags, variables, `KEY=value`, ports, exec-form arrays, heredocs, and RUN, CMD and ENTRYPOINT
+  as shell. `detect` finds it by name (`Containerfile`, `Dockerfile.dev`, `app.containerfile`)
+  whatever the first line, and `language_for("dockerfile")` gives it.
 - `TabStrip::groups`: a line between tabs of different groups, as a window list shows its virtual
   desktops.
 - `patina::i18n`: wording in Fluent files (ADR-0037). `patina::i18n!()` embeds the crate's

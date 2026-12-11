@@ -13,7 +13,9 @@ use egui::{Color32, FontId, Stroke};
 use syntect::highlighting::{
     FontStyle, HighlightState, Highlighter as Styler, RangedHighlightIterator, Theme,
 };
-use syntect::parsing::{ParseState, ScopeStack, SyntaxReference, SyntaxSet};
+use syntect::parsing::{
+    ParseState, ScopeStack, SyntaxDefinition, SyntaxReference, SyntaxSet, SyntaxSetBuilder,
+};
 
 /// Files larger than this are shown plain: laying them out costs enough.
 pub const MOST_BYTES: usize = 4 << 20;
@@ -26,6 +28,30 @@ const LONGEST_LINE: usize = 20_000;
 pub fn syntaxes() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
     SET.get_or_init(two_face::syntax::extra_newlines)
+}
+
+/// Our Containerfile syntax, in a set of its own: adding it to bat's would
+/// link all of that again, a few hundred milliseconds where this takes few.
+fn containerfiles() -> &'static SyntaxSet {
+    static SET: OnceLock<SyntaxSet> = OnceLock::new();
+    SET.get_or_init(|| {
+        let mut set = SyntaxSetBuilder::new();
+        set.add(
+            SyntaxDefinition::load_from_str(
+                include_str!("highlight/containerfile.sublime-syntax"),
+                true,
+                None,
+            )
+            .expect("the Containerfile syntax parses"),
+        );
+        set.build()
+    })
+}
+
+/// A syntax by name, and the set it belongs to.
+fn find(name: &str) -> Option<(&'static SyntaxSet, &'static SyntaxReference)> {
+    let set = if name == CONTAINERFILE { containerfiles() } else { syntaxes() };
+    set.find_syntax_by_name(name).map(|syntax| (set, syntax))
 }
 
 /// The themes, egui_extras' defaults: base16-mocha in dark, Solarized in
@@ -41,9 +67,27 @@ fn theme(dark: bool) -> &'static Theme {
     }]
 }
 
+/// Our syntax for Containerfiles and Dockerfiles, in place of bat's.
+const CONTAINERFILE: &str = "Containerfile";
+
+/// A Containerfile or Dockerfile by its name: `Containerfile`,
+/// `Dockerfile.dev`, `app.containerfile`, `Containerfile.prod`.
+fn is_containerfile(file: &str) -> bool {
+    let file = file.to_lowercase();
+    ["containerfile", "dockerfile"].iter().any(|base| {
+        file == *base
+            || file.strip_prefix(base).is_some_and(|rest| rest.starts_with('.'))
+            || file.strip_suffix(base).is_some_and(|rest| rest.ends_with('.'))
+    })
+}
+
 /// The syntax for a file: by its name, else its first line (`#!/bin/sh`).
 pub fn detect(name: Option<&str>, text: &str) -> Option<String> {
     let set = syntaxes();
+    let file = name.and_then(|n| std::path::Path::new(n).file_name()?.to_str());
+    if file.is_some_and(is_containerfile) {
+        return Some(CONTAINERFILE.to_string());
+    }
     let by_name = name.and_then(|name| {
         let path = std::path::Path::new(name);
         let ext = path.extension().and_then(|e| e.to_str());
@@ -55,7 +99,8 @@ pub fn detect(name: Option<&str>, text: &str) -> Option<String> {
     by_name
         .or_else(|| set.find_syntax_by_first_line(first))
         .filter(|s| !is_plain(s))
-        .map(|s| s.name.clone())
+        .map(|s| if s.name == "Dockerfile" { CONTAINERFILE } else { &s.name })
+        .map(str::to_string)
 }
 
 /// The language a code fence's tag or a file extension names (`rust`,
@@ -71,6 +116,7 @@ pub fn language_for(tag: &str) -> Option<String> {
         "markdown" => "md".to_string(),
         "yml" => "yaml".to_string(),
         "c++" => "cpp".to_string(),
+        "dockerfile" | "containerfile" | "docker" => return Some(CONTAINERFILE.to_string()),
         "golang" => "go".to_string(),
         other => other.to_string(),
     };
@@ -133,8 +179,9 @@ pub fn languages() -> Vec<&'static str> {
     let mut names: Vec<&str> = syntaxes()
         .syntaxes()
         .iter()
-        .filter(|s| !is_plain(s) && !s.hidden)
+        .filter(|s| !is_plain(s) && !s.hidden && !s.name.starts_with("Dockerfile"))
         .map(|s| s.name.as_str())
+        .chain([CONTAINERFILE])
         .collect();
     names.sort_by_key(|n| n.to_lowercase());
     names
@@ -227,15 +274,15 @@ impl Highlighter {
         self.generation += 1;
     }
 
-    fn active(&self) -> Option<&'static SyntaxReference> {
+    fn active(&self) -> Option<(&'static SyntaxSet, &'static SyntaxReference)> {
         if self.text.len() > MOST_BYTES {
             return None;
         }
-        syntaxes().find_syntax_by_name(self.syntax.as_deref()?)
+        find(self.syntax.as_deref()?)
     }
 
     fn initial(&self) -> Option<State> {
-        let syntax = self.active()?;
+        let (_, syntax) = self.active()?;
         Some((
             ParseState::new(syntax),
             HighlightState::new(&Styler::new(theme(self.dark)), ScopeStack::new()),
@@ -310,11 +357,10 @@ impl Highlighter {
 
     /// Colours lines for up to `budget`. Whether it's all done.
     pub fn advance(&mut self, budget: Duration) -> bool {
-        let Some(syntax) = self.active() else {
+        let Some((set, syntax)) = self.active() else {
             self.valid = self.lines.len();
             return true;
         };
-        let set = syntaxes();
         let styler = Styler::new(theme(self.dark));
         let default = theme(self.dark).settings.foreground;
         let deadline = Instant::now() + budget;
@@ -536,9 +582,15 @@ mod tests {
             Some("Bourne Again Shell (bash)")
         );
         assert_eq!(detect(Some("notes.txt"), "hello"), None);
+        for name in ["Containerfile", "Dockerfile", "Containerfile.dev", "app.containerfile", "x/Dockerfile.prod"] {
+            assert_eq!(detect(Some(name), "# a comment").as_deref(), Some(CONTAINERFILE), "{name}");
+        }
+        assert_eq!(detect(None, "FROM alpine").as_deref(), Some(CONTAINERFILE));
+        assert_eq!(detect(Some("dockerfiles.md"), ""), detect(Some("x.md"), ""));
         assert!(languages().contains(&"Rust"));
         assert_eq!(language_for("rust").as_deref(), Some("Rust"));
         assert_eq!(language_for("toml").as_deref(), Some("TOML"));
+        assert_eq!(language_for("Containerfile").as_deref(), Some(CONTAINERFILE));
         assert_eq!(
             language_for("sh").as_deref(),
             Some("Bourne Again Shell (bash)")
@@ -626,5 +678,61 @@ mod tests {
         h.update("hello\n");
         assert_eq!(sections(&h), [(0..6, Color32::WHITE)]);
         assert!(!h.pending());
+    }
+
+    /// Each piece of `text` and the innermost scope it's in, Containerfile's.
+    fn scopes(text: &str) -> Vec<(String, String)> {
+        let (set, syntax) = find(CONTAINERFILE).unwrap();
+        let (mut state, mut stack) = (ParseState::new(syntax), ScopeStack::new());
+        let mut out = Vec::new();
+        for line in text.split_inclusive('\n') {
+            let mut at = 0;
+            for (i, op) in state.parse_line(line, set).unwrap() {
+                if i > at {
+                    let scope = stack.as_slice().last().map(|s| s.to_string()).unwrap_or_default();
+                    out.push((line[at..i].to_string(), scope));
+                }
+                stack.apply(&op).unwrap();
+                at = i;
+            }
+            let scope = stack.as_slice().last().map(|s| s.to_string()).unwrap_or_default();
+            out.push((line[at..].to_string(), scope));
+        }
+        out
+    }
+
+    #[test]
+    fn colours_a_containerfile() {
+        let text = "# syntax=docker/dockerfile:1\n\
+            FROM --platform=$BUILDPLATFORM rust:${V}-slim AS build\n\
+            RUN apt-get update \\\n    && cargo build\n\
+            ENV PORT=8080\n\
+            COPY --from=build /a /b\n\
+            RUN <<EOT\nset -e\nEOT\n\
+            COPY <<EOF /etc/x\nFROM y\nEOF\n\
+            EXPOSE 53/udp\n\
+            CMD [\"app\", \\\n     \"--serve\"]\n\
+            USER app\n";
+        let scopes = scopes(text);
+        let scope = |piece: &str, nth: usize| {
+            scopes.iter().filter(|(p, _)| p == piece).nth(nth).map(|(_, s)| s.clone()).unwrap_or_default()
+        };
+        assert!(scope("syntax", 0).starts_with("keyword.other.directive"));
+        assert!(scope("--platform", 0).starts_with("entity.other.attribute-name"));
+        assert!(scope("BUILDPLATFORM", 0).starts_with("variable.other"));
+        assert!(scope("rust:", 0).starts_with("entity.name.class"));
+        assert!(scope("build", 0).starts_with("entity.name.function"));
+        // The RUN line's continuation is still bash, and the instruction after it isn't.
+        assert!(scope("cargo", 0).starts_with("variable.function.shell"));
+        assert!(scope("ENV", 0).starts_with("keyword.control"));
+        assert!(scope("PORT", 0).starts_with("variable.other.readwrite"));
+        assert!(scope("build", 1).starts_with("entity.name.function"), "--from=build");
+        // Heredocs: bash to EOT; a COPY's text to EOF, its FROM not an instruction.
+        assert!(scope("set", 0).starts_with("variable.function.shell"));
+        assert!(scope("EOT", 0).starts_with("keyword.operator.heredoc"));
+        assert!(!scope("FROM", 1).starts_with("keyword"));
+        assert!(scope("53", 0).starts_with("constant.numeric"));
+        assert!(scope("--serve", 0).starts_with("string.quoted"), "an array across lines");
+        assert!(scope("USER", 0).starts_with("keyword.control"));
     }
 }
