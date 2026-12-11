@@ -93,13 +93,7 @@ fn context_menu(
             "Ctrl+C",
             MenuAction::Clipboard(Clipboard::Copy),
         );
-        item(
-            ui,
-            true,
-            &crate::fl!("edit-select-all"),
-            "Ctrl+A",
-            MenuAction::SelectAll,
-        );
+        item(ui, true, &crate::fl!("edit-select-all"), "Ctrl+A", MenuAction::SelectAll);
         return;
     }
     item(
@@ -124,13 +118,7 @@ fn context_menu(
         MenuAction::Clipboard(Clipboard::Paste),
     );
     ui.separator();
-    item(
-        ui,
-        true,
-        &crate::fl!("edit-bold"),
-        "Ctrl+B",
-        MenuAction::Inline(Inline::Bold),
-    );
+    item(ui, true, &crate::fl!("edit-bold"), "Ctrl+B", MenuAction::Inline(Inline::Bold));
     item(
         ui,
         true,
@@ -145,13 +133,7 @@ fn context_menu(
         "Ctrl+Shift+X",
         MenuAction::Inline(Inline::Strike),
     );
-    item(
-        ui,
-        true,
-        &crate::fl!("edit-code"),
-        "Ctrl+E",
-        MenuAction::Inline(Inline::Code),
-    );
+    item(ui, true, &crate::fl!("edit-code"), "Ctrl+E", MenuAction::Inline(Inline::Code));
     ui.separator();
     let code_label = if has_selection {
         crate::fl!("edit-make-code-block")
@@ -159,21 +141,9 @@ fn context_menu(
         crate::fl!("edit-code-block")
     };
     item(ui, true, &code_label, "", MenuAction::CodeBlock);
-    item(
-        ui,
-        true,
-        &crate::fl!("edit-insert-table"),
-        "",
-        MenuAction::InsertTable,
-    );
+    item(ui, true, &crate::fl!("edit-insert-table"), "", MenuAction::InsertTable);
     ui.separator();
-    item(
-        ui,
-        true,
-        &crate::fl!("edit-select-all"),
-        "Ctrl+A",
-        MenuAction::SelectAll,
-    );
+    item(ui, true, &crate::fl!("edit-select-all"), "Ctrl+A", MenuAction::SelectAll);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -56,14 +56,10 @@ pub(crate) fn deliver(ctx: &egui::Context, raw_input: &mut egui::RawInput) {
     let incoming = std::mem::take(&mut *queue.lock().unwrap_or_else(|e| e.into_inner()));
     for item in incoming {
         match item {
-            Incoming::Files(paths) => {
-                raw_input
-                    .dropped_files
-                    .extend(paths.into_iter().map(|path| DroppedFile {
-                        path: Some(path),
-                        ..Default::default()
-                    }))
-            }
+            Incoming::Files(paths) => raw_input.dropped_files.extend(paths.into_iter().map(|path| DroppedFile {
+                path: Some(path),
+                ..Default::default()
+            })),
             Incoming::Text(text) => {
                 ctx.data_mut(|d| d.insert_temp(paste_id(), text));
                 ctx.request_repaint();
@@ -90,10 +86,7 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         let hex = |c: u8| (c as char).to_digit(16);
-        if b[i] == b'%'
-            && i + 2 < b.len()
-            && let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2]))
-        {
+        if b[i] == b'%' && i + 2 < b.len() && let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
             out.push((h * 16 + l) as u8);
             i += 3;
         } else {
@@ -118,10 +111,7 @@ pub(crate) fn incoming(list: Option<&str>, text: Option<&str>) -> Option<Incomin
         .filter(|t| !t.is_empty())
         .map(str::to_owned)
         .or_else(|| {
-            let links: Vec<&str> = list?
-                .lines()
-                .filter(|l| !l.starts_with('#') && !l.is_empty())
-                .collect();
+            let links: Vec<&str> = list?.lines().filter(|l| !l.starts_with('#') && !l.is_empty()).collect();
             (!links.is_empty()).then(|| links.join("\n"))
         })?;
     Some(Incoming::Text(text))
@@ -146,9 +136,7 @@ mod wayland {
         wl_seat::WlSeat,
         wl_surface::WlSurface,
     };
-    use wayland_client::{
-        Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, event_created_child,
-    };
+    use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, event_created_child};
 
     use super::{Queue, incoming, queue_id};
 
@@ -205,27 +193,16 @@ mod wayland {
     ) -> Result<(), String> {
         let backend = unsafe { Backend::from_foreign_display(display.cast()) };
         let conn = Connection::from_backend(backend);
-        let (globals, mut events): (_, EventQueue<State>) =
-            registry_queue_init(&conn).map_err(|e| e.to_string())?;
+        let (globals, mut events): (_, EventQueue<State>) = registry_queue_init(&conn).map_err(|e| e.to_string())?;
         let qh = events.handle();
-        let manager: WlDataDeviceManager =
-            globals.bind(&qh, 3..=3, ()).map_err(|e| e.to_string())?;
+        let manager: WlDataDeviceManager = globals.bind(&qh, 3..=3, ()).map_err(|e| e.to_string())?;
         let seat: WlSeat = globals.bind(&qh, 1..=7, ()).map_err(|e| e.to_string())?;
-        let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.cast()) }
-            .map_err(|e| e.to_string())?;
+        let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), surface.cast()) }.map_err(|e| e.to_string())?;
         let window = WlSurface::from_id(&conn, id).map_err(|e| e.to_string())?;
         let _device = manager.get_data_device(&seat, &qh, ());
 
-        let queue: Queue = ctx.data_mut(|d| {
-            d.get_temp_mut_or_insert_with(queue_id(), Queue::default)
-                .clone()
-        });
-        let mut state = State {
-            window,
-            queue,
-            ctx: ctx.clone(),
-            hover: None,
-        };
+        let queue: Queue = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(queue_id(), Queue::default).clone());
+        let mut state = State { window, queue, ctx: ctx.clone(), hover: None };
         events.roundtrip(&mut state).map_err(|e| e.to_string())?;
         std::thread::Builder::new()
             .name("drops".into())
@@ -241,8 +218,7 @@ mod wayland {
     /// The type to take a drag of, if it offers one we can use.
     fn usable(types: &[String]) -> Option<&str> {
         let text = TEXT.iter().find(|t| types.iter().any(|o| o == *t));
-        text.copied()
-            .or_else(|| types.iter().any(|t| t == URI_LIST).then_some(URI_LIST))
+        text.copied().or_else(|| types.iter().any(|t| t == URI_LIST).then_some(URI_LIST))
     }
 
     /// `offer`'s data of type `mime`, as the other app gives it.
@@ -259,35 +235,23 @@ mod wayland {
     /// Reads what was dropped, on a thread, since the other app answers at
     /// its own pace, and queues it for the window.
     fn take(offer: WlDataOffer, conn: Connection, state: &State) {
-        let types = offer
-            .data::<OfferInfo>()
-            .and_then(|i| i.types.lock().ok().map(|t| t.clone()))
-            .unwrap_or_default();
-        let accepted = offer
-            .data::<OfferInfo>()
-            .is_some_and(|i| i.action.lock().is_ok_and(|a| a.is_some()));
+        let types = offer.data::<OfferInfo>().and_then(|i| i.types.lock().ok().map(|t| t.clone())).unwrap_or_default();
+        let accepted = offer.data::<OfferInfo>().is_some_and(|i| i.action.lock().is_ok_and(|a| a.is_some()));
         let (queue, ctx) = (state.queue.clone(), state.ctx.clone());
-        let _ = std::thread::Builder::new()
-            .name("drops-read".into())
-            .spawn(move || {
-                let has = |m: &str| types.iter().any(|t| t == m);
-                let list = has(URI_LIST)
-                    .then(|| read(&offer, &conn, URI_LIST))
-                    .flatten();
-                let text = TEXT
-                    .iter()
-                    .find(|t| has(t))
-                    .and_then(|t| read(&offer, &conn, t));
-                if let Some(item) = incoming(list.as_deref(), text.as_deref()) {
-                    queue.lock().unwrap_or_else(|e| e.into_inner()).push(item);
-                    ctx.request_repaint();
-                }
-                if accepted {
-                    offer.finish();
-                }
-                offer.destroy();
-                let _ = conn.flush();
-            });
+        let _ = std::thread::Builder::new().name("drops-read".into()).spawn(move || {
+            let has = |m: &str| types.iter().any(|t| t == m);
+            let list = has(URI_LIST).then(|| read(&offer, &conn, URI_LIST)).flatten();
+            let text = TEXT.iter().find(|t| has(t)).and_then(|t| read(&offer, &conn, t));
+            if let Some(item) = incoming(list.as_deref(), text.as_deref()) {
+                queue.lock().unwrap_or_else(|e| e.into_inner()).push(item);
+                ctx.request_repaint();
+            }
+            if accepted {
+                offer.finish();
+            }
+            offer.destroy();
+            let _ = conn.flush();
+        });
     }
 
     impl Dispatch<WlDataDevice, ()> for State {
@@ -300,15 +264,8 @@ mod wayland {
             _: &QueueHandle<Self>,
         ) {
             match event {
-                wl_data_device::Event::Enter {
-                    serial,
-                    surface,
-                    id: Some(offer),
-                    ..
-                } => {
-                    let types = offer
-                        .data::<OfferInfo>()
-                        .and_then(|i| i.types.lock().ok().map(|t| t.clone()));
+                wl_data_device::Event::Enter { serial, surface, id: Some(offer), .. } => {
+                    let types = offer.data::<OfferInfo>().and_then(|i| i.types.lock().ok().map(|t| t.clone()));
                     let mime = types.as_deref().and_then(usable).map(str::to_owned);
                     match mime {
                         Some(mime) if surface == state.window => {
@@ -355,9 +312,7 @@ mod wayland {
                         types.push(mime_type);
                     }
                 }
-                wl_data_offer::Event::Action {
-                    dnd_action: WEnum::Value(action),
-                } => {
+                wl_data_offer::Event::Action { dnd_action: WEnum::Value(action) } => {
                     if let Ok(mut chosen) = info.action.lock() {
                         *chosen = Some(action);
                     }
@@ -410,10 +365,7 @@ mod tests {
 
     #[test]
     fn dragged_text_is_text() {
-        assert_eq!(
-            incoming(None, Some("hello")),
-            Some(Incoming::Text("hello".into()))
-        );
+        assert_eq!(incoming(None, Some("hello")), Some(Incoming::Text("hello".into())));
     }
 
     #[test]
@@ -430,10 +382,7 @@ mod tests {
     #[test]
     fn text_is_pasted_the_frame_after_it_arrives() {
         let ctx = egui::Context::default();
-        let queue: Queue = ctx.data_mut(|d| {
-            d.get_temp_mut_or_insert_with(queue_id(), Queue::default)
-                .clone()
-        });
+        let queue: Queue = ctx.data_mut(|d| d.get_temp_mut_or_insert_with(queue_id(), Queue::default).clone());
         queue.lock().unwrap().push(Incoming::Text("hi".into()));
         let mut first = egui::RawInput::default();
         deliver(&ctx, &mut first);

@@ -197,30 +197,10 @@ pub fn tiles_rounded(style: Style, radius: f32) -> ([Tile; 8], [i32; 4]) {
                 [red, green, blue],
             );
         };
-        corner(
-            1, wide_left, tall_top, &out_left, &out_top, edge_left, edge_top,
-        );
-        corner(
-            3, wide_right, tall_top, &out_right, &out_top, edge_right, edge_top,
-        );
-        corner(
-            5,
-            wide_right,
-            tall_bottom,
-            &out_right,
-            &out_bottom,
-            edge_right,
-            edge_bottom,
-        );
-        corner(
-            7,
-            wide_left,
-            tall_bottom,
-            &out_left,
-            &out_bottom,
-            edge_left,
-            edge_bottom,
-        );
+        corner(1, wide_left, tall_top, &out_left, &out_top, edge_left, edge_top);
+        corner(3, wide_right, tall_top, &out_right, &out_top, edge_right, edge_top);
+        corner(5, wide_right, tall_bottom, &out_right, &out_bottom, edge_right, edge_bottom);
+        corner(7, wide_left, tall_bottom, &out_left, &out_bottom, edge_left, edge_bottom);
     }
     (tiles, [left, top, right, bottom])
 }
@@ -584,10 +564,6 @@ mod tests {
         let (left, top) = (offsets[0], offsets[1]);
         assert!(at(rd, left, top) + 10 < at(sq, left, top));
         // A rounded shape is inside the square one, so its shadow is nowhere darker.
-        assert!(
-            sq.chunks(4)
-                .zip(rd.chunks(4))
-                .all(|(s, r)| r[3] <= s[3] + 1)
-        );
+        assert!(sq.chunks(4).zip(rd.chunks(4)).all(|(s, r)| r[3] <= s[3] + 1));
     }
 }

@@ -74,9 +74,7 @@ macro_rules! i18n {
 
             /// The app's wording in the desktop's language (`patina::i18n`).
             pub(crate) static LOADER: ::std::sync::LazyLock<$crate::i18n::Loader> =
-                ::std::sync::LazyLock::new(|| {
-                    $crate::i18n::loader(env!("CARGO_PKG_NAME"), &Wording)
-                });
+                ::std::sync::LazyLock::new(|| $crate::i18n::loader(env!("CARGO_PKG_NAME"), &Wording));
         }
     };
 }

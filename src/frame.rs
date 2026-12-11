@@ -614,11 +614,7 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
     const INSET: f32 = 14.0;
     let can = can_minimise_and_maximise();
     let lights: &[(Button, Color32, String)] = &[
-        (
-            Button::Close,
-            Color32::from_rgb(0xff, 0x5f, 0x57),
-            crate::fl!("window-close"),
-        ),
+        (Button::Close, Color32::from_rgb(0xff, 0x5f, 0x57), crate::fl!("window-close")),
         (
             Button::Minimize,
             Color32::from_rgb(0xfe, 0xbc, 0x2e),
@@ -732,11 +728,7 @@ fn window_menu(ui: &mut egui::Ui, ctx: &egui::Context) {
         }
         let max = maximized(ctx);
         if ui
-            .button(if max {
-                crate::fl!("window-restore")
-            } else {
-                crate::fl!("window-maximise")
-            })
+            .button(if max { crate::fl!("window-restore") } else { crate::fl!("window-maximise") })
             .clicked()
         {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));

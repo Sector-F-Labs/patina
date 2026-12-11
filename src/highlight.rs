@@ -50,11 +50,7 @@ fn containerfiles() -> &'static SyntaxSet {
 
 /// A syntax by name, and the set it belongs to.
 fn find(name: &str) -> Option<(&'static SyntaxSet, &'static SyntaxReference)> {
-    let set = if name == CONTAINERFILE {
-        containerfiles()
-    } else {
-        syntaxes()
-    };
+    let set = if name == CONTAINERFILE { containerfiles() } else { syntaxes() };
     set.find_syntax_by_name(name).map(|syntax| (set, syntax))
 }
 
@@ -80,12 +76,8 @@ fn is_containerfile(file: &str) -> bool {
     let file = file.to_lowercase();
     ["containerfile", "dockerfile"].iter().any(|base| {
         file == *base
-            || file
-                .strip_prefix(base)
-                .is_some_and(|rest| rest.starts_with('.'))
-            || file
-                .strip_suffix(base)
-                .is_some_and(|rest| rest.ends_with('.'))
+            || file.strip_prefix(base).is_some_and(|rest| rest.starts_with('.'))
+            || file.strip_suffix(base).is_some_and(|rest| rest.ends_with('.'))
     })
 }
 
@@ -107,13 +99,7 @@ pub fn detect(name: Option<&str>, text: &str) -> Option<String> {
     by_name
         .or_else(|| set.find_syntax_by_first_line(first))
         .filter(|s| !is_plain(s))
-        .map(|s| {
-            if s.name == "Dockerfile" {
-                CONTAINERFILE
-            } else {
-                &s.name
-            }
-        })
+        .map(|s| if s.name == "Dockerfile" { CONTAINERFILE } else { &s.name })
         .map(str::to_string)
 }
 
@@ -596,28 +582,15 @@ mod tests {
             Some("Bourne Again Shell (bash)")
         );
         assert_eq!(detect(Some("notes.txt"), "hello"), None);
-        for name in [
-            "Containerfile",
-            "Dockerfile",
-            "Containerfile.dev",
-            "app.containerfile",
-            "x/Dockerfile.prod",
-        ] {
-            assert_eq!(
-                detect(Some(name), "# a comment").as_deref(),
-                Some(CONTAINERFILE),
-                "{name}"
-            );
+        for name in ["Containerfile", "Dockerfile", "Containerfile.dev", "app.containerfile", "x/Dockerfile.prod"] {
+            assert_eq!(detect(Some(name), "# a comment").as_deref(), Some(CONTAINERFILE), "{name}");
         }
         assert_eq!(detect(None, "FROM alpine").as_deref(), Some(CONTAINERFILE));
         assert_eq!(detect(Some("dockerfiles.md"), ""), detect(Some("x.md"), ""));
         assert!(languages().contains(&"Rust"));
         assert_eq!(language_for("rust").as_deref(), Some("Rust"));
         assert_eq!(language_for("toml").as_deref(), Some("TOML"));
-        assert_eq!(
-            language_for("Containerfile").as_deref(),
-            Some(CONTAINERFILE)
-        );
+        assert_eq!(language_for("Containerfile").as_deref(), Some(CONTAINERFILE));
         assert_eq!(
             language_for("sh").as_deref(),
             Some("Bourne Again Shell (bash)")
@@ -716,21 +689,13 @@ mod tests {
             let mut at = 0;
             for (i, op) in state.parse_line(line, set).unwrap() {
                 if i > at {
-                    let scope = stack
-                        .as_slice()
-                        .last()
-                        .map(|s| s.to_string())
-                        .unwrap_or_default();
+                    let scope = stack.as_slice().last().map(|s| s.to_string()).unwrap_or_default();
                     out.push((line[at..i].to_string(), scope));
                 }
                 stack.apply(&op).unwrap();
                 at = i;
             }
-            let scope = stack
-                .as_slice()
-                .last()
-                .map(|s| s.to_string())
-                .unwrap_or_default();
+            let scope = stack.as_slice().last().map(|s| s.to_string()).unwrap_or_default();
             out.push((line[at..].to_string(), scope));
         }
         out
@@ -750,12 +715,7 @@ mod tests {
             USER app\n";
         let scopes = scopes(text);
         let scope = |piece: &str, nth: usize| {
-            scopes
-                .iter()
-                .filter(|(p, _)| p == piece)
-                .nth(nth)
-                .map(|(_, s)| s.clone())
-                .unwrap_or_default()
+            scopes.iter().filter(|(p, _)| p == piece).nth(nth).map(|(_, s)| s.clone()).unwrap_or_default()
         };
         assert!(scope("syntax", 0).starts_with("keyword.other.directive"));
         assert!(scope("--platform", 0).starts_with("entity.other.attribute-name"));
@@ -766,19 +726,13 @@ mod tests {
         assert!(scope("cargo", 0).starts_with("variable.function.shell"));
         assert!(scope("ENV", 0).starts_with("keyword.control"));
         assert!(scope("PORT", 0).starts_with("variable.other.readwrite"));
-        assert!(
-            scope("build", 1).starts_with("entity.name.function"),
-            "--from=build"
-        );
+        assert!(scope("build", 1).starts_with("entity.name.function"), "--from=build");
         // Heredocs: bash to EOT; a COPY's text to EOF, its FROM not an instruction.
         assert!(scope("set", 0).starts_with("variable.function.shell"));
         assert!(scope("EOT", 0).starts_with("keyword.operator.heredoc"));
         assert!(!scope("FROM", 1).starts_with("keyword"));
         assert!(scope("53", 0).starts_with("constant.numeric"));
-        assert!(
-            scope("--serve", 0).starts_with("string.quoted"),
-            "an array across lines"
-        );
+        assert!(scope("--serve", 0).starts_with("string.quoted"), "an array across lines");
         assert!(scope("USER", 0).starts_with("keyword.control"));
     }
 }
