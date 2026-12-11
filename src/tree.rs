@@ -98,6 +98,8 @@ pub struct FolderTree {
     kb_scroll: bool,
     /// The rows drawn this frame, in order.
     rows: Vec<Row>,
+    /// Folders to open when they're next drawn: ones an app kept from its last run.
+    opening: std::collections::HashSet<PathBuf>,
 }
 
 /// Folders listed at once while a filter looks through the whole tree.
@@ -135,6 +137,7 @@ impl FolderTree {
             kb_shown: false,
             kb_scroll: false,
             rows: Vec::new(),
+            opening: Default::default(),
         }
     }
 
@@ -234,6 +237,24 @@ impl FolderTree {
     /// Opens `path` and the folders leading to it, and scrolls it into view.
     pub fn reveal(&mut self, path: &Path) {
         self.reveal = path.starts_with(&self.root).then(|| path.to_path_buf());
+    }
+
+    /// The folders under the root that are open, as last drawn: for an app to keep, and give
+    /// [`Self::open_folders`] next run. While a filter is on the rows are its matches, so ask
+    /// only when [`Self::filter`] is empty.
+    pub fn opened(&self, ctx: &egui::Context) -> Vec<PathBuf> {
+        self.rows
+            .iter()
+            .filter(|r| r.path != self.root)
+            .filter(|r| r.folder.is_some_and(|id| CollapsingState::load_with_default_open(ctx, id, false).is_open()))
+            .map(|r| r.path.clone())
+            .collect()
+    }
+
+    /// Opens these folders as they're drawn, each once its parent is open: what
+    /// [`Self::opened`] gave in an earlier run.
+    pub fn open_folders(&mut self, folders: impl IntoIterator<Item = PathBuf>) {
+        self.opening.extend(folders);
     }
 
     /// Forgets `path`'s listing so it's read again next time it's shown.
@@ -494,6 +515,9 @@ impl FolderTree {
         // itself, so clicking a folder both selects and expands it.
         let revealing = self.reveal.as_deref().is_some_and(|r| r.starts_with(path));
         if revealing && !state.is_open() {
+            state.set_open(true);
+        }
+        if self.opening.remove(path) && !state.is_open() {
             state.set_open(true);
         }
         let is_current = path == current;
@@ -1035,6 +1059,34 @@ mod tests {
         );
         nothing(&mut tree, Some(Nav::Top));
         assert_eq!(at(&tree), Some(dir.clone()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn folders_opened_in_one_tree_open_in_the_next() {
+        let dir = std::env::temp_dir().join(format!("patina-tree-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a").join("b")).unwrap();
+        std::fs::create_dir_all(dir.join("c")).unwrap();
+        std::fs::write(dir.join("a").join("b").join("x.rs"), b"").unwrap();
+        let ctx = egui::Context::default();
+        let settle = |tree: &mut FolderTree, until: &Path| {
+            for _ in 0..200 {
+                frame(&ctx, tree, vec![]);
+                if tree.rows.iter().any(|r| r.path == until) {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        };
+        let mut tree = FolderTree::new(dir.clone(), "p".into()).files(true);
+        tree.open_folders([dir.join("a"), dir.join("a").join("b")]);
+        settle(&mut tree, &dir.join("a").join("b").join("x.rs"));
+        // Some frames more, for the folders to finish opening.
+        for _ in 0..5 {
+            frame(&ctx, &mut tree, vec![]);
+        }
+        assert_eq!(tree.opened(&ctx), [dir.join("a"), dir.join("a").join("b")], "c stays shut");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

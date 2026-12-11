@@ -23,6 +23,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `FolderTree::opened` and `FolderTree::open_folders`: the folders open in a tree, for an app to
+  keep between runs and open again.
 - `highlight`: a Containerfile syntax of its own, in place of bat's Dockerfile: images, stages,
   flags, variables, `KEY=value`, ports, exec-form arrays, heredocs, and RUN, CMD and ENTRYPOINT
   as shell. `detect` finds it by name (`Containerfile`, `Dockerfile.dev`, `app.containerfile`)
