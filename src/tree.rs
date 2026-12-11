@@ -239,16 +239,26 @@ impl FolderTree {
         self.reveal = path.starts_with(&self.root).then(|| path.to_path_buf());
     }
 
-    /// The folders under the root that are open, as last drawn: for an app to keep, and give
+    /// The folders under the root that are open, as last drawn, and those given to
+    /// [`Self::open_folders`] that haven't been drawn yet: for an app to keep, and give
     /// [`Self::open_folders`] next run. While a filter is on the rows are its matches, so ask
     /// only when [`Self::filter`] is empty.
     pub fn opened(&self, ctx: &egui::Context) -> Vec<PathBuf> {
-        self.rows
+        let mut opened: Vec<PathBuf> = self
+            .rows
             .iter()
             .filter(|r| r.path != self.root)
-            .filter(|r| r.folder.is_some_and(|id| CollapsingState::load_with_default_open(ctx, id, false).is_open()))
+            .filter(|r| {
+                r.folder.is_some_and(|id| {
+                    CollapsingState::load_with_default_open(ctx, id, false).is_open()
+                })
+            })
             .map(|r| r.path.clone())
-            .collect()
+            .collect();
+        let mut waiting: Vec<PathBuf> = self.opening.iter().cloned().collect();
+        waiting.sort();
+        opened.extend(waiting);
+        opened
     }
 
     /// Opens these folders as they're drawn, each once its parent is open: what
@@ -445,10 +455,18 @@ impl FolderTree {
         if pending {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(egui::RichText::new(crate::fl!("tree-looking")).weak().small());
+                ui.label(
+                    egui::RichText::new(crate::fl!("tree-looking"))
+                        .weak()
+                        .small(),
+                );
             });
         } else if found.is_empty() {
-            ui.label(egui::RichText::new(crate::fl!("tree-nothing-matches")).weak().small());
+            ui.label(
+                egui::RichText::new(crate::fl!("tree-nothing-matches"))
+                    .weak()
+                    .small(),
+            );
         }
         clicked
     }
@@ -1081,12 +1099,21 @@ mod tests {
         };
         let mut tree = FolderTree::new(dir.clone(), "p".into()).files(true);
         tree.open_folders([dir.join("a"), dir.join("a").join("b")]);
+        assert_eq!(
+            tree.opened(&ctx),
+            [dir.join("a"), dir.join("a").join("b")],
+            "kept while they wait"
+        );
         settle(&mut tree, &dir.join("a").join("b").join("x.rs"));
         // Some frames more, for the folders to finish opening.
         for _ in 0..5 {
             frame(&ctx, &mut tree, vec![]);
         }
-        assert_eq!(tree.opened(&ctx), [dir.join("a"), dir.join("a").join("b")], "c stays shut");
+        assert_eq!(
+            tree.opened(&ctx),
+            [dir.join("a"), dir.join("a").join("b")],
+            "c stays shut"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

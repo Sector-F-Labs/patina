@@ -250,7 +250,11 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
 
     /// Whether tab `i` starts a new group, after tab `i - 1`.
     fn group_starts(&self, i: usize) -> bool {
-        i > 0 && self.groups.get(i).is_some_and(|g| self.groups.get(i - 1) != Some(g))
+        i > 0
+            && self
+                .groups
+                .get(i)
+                .is_some_and(|g| self.groups.get(i - 1) != Some(g))
     }
 
     /// Whether a line sets the tabs off from what's before them, as from a
@@ -326,7 +330,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         ui.spacing_mut().item_spacing.x = 0.0;
         let launchers = (0..self.titles.len()).filter(|&i| self.launcher(i)).count();
         let n = (self.titles.len() - launchers).max(1) as f32;
-        let breaks = (0..self.titles.len()).filter(|&i| self.group_starts(i)).count();
+        let breaks = (0..self.titles.len())
+            .filter(|&i| self.group_starts(i))
+            .count();
         let plus = if self.new_tab { PLUS } else { 0.0 };
         let icons_only = self.icons.is_some() && self.label == TabLabel::Icon;
         let width = if icons_only {
@@ -335,7 +341,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             ((ui.available_width() - plus - launchers as f32 * ICON_TAB - breaks as f32 * 14.0) / n)
                 .clamp(48.0, 200.0)
         };
-        let noun = self.noun.map_or_else(|| crate::fl!("tab-noun"), str::to_string);
+        let noun = self
+            .noun
+            .map_or_else(|| crate::fl!("tab-noun"), str::to_string);
         let close_label = crate::fl!("tab-close", noun = noun.as_str());
         let sense = if moved.is_some() {
             egui::Sense::click_and_drag()
@@ -403,7 +411,11 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 }
             } else if self.new_tab || self.closable || menu.is_some() {
                 response.context_menu(|ui| {
-                    if self.new_tab && ui.button(crate::fl!("tab-new", noun = noun.as_str())).clicked() {
+                    if self.new_tab
+                        && ui
+                            .button(crate::fl!("tab-new", noun = noun.as_str()))
+                            .clicked()
+                    {
                         action = Some(TabAction::New);
                         ui.close();
                     }
@@ -463,7 +475,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 egui::Sense::click(),
                 look,
             )
-            .on_hover_text(self.new_hint.map_or_else(|| crate::fl!("tab-new-hint"), str::to_string))
+            .on_hover_text(
+                self.new_hint
+                    .map_or_else(|| crate::fl!("tab-new-hint"), str::to_string),
+            )
             .clicked()
             {
                 action = Some(TabAction::New);
