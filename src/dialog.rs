@@ -123,6 +123,31 @@ pub fn text_edit<'t>(ui: &Ui, text: &'t mut String) -> TextEdit<'t> {
         .min_size(vec2(0.0, size.height))
 }
 
+/// A shortcut that takes the keyboard to an input, shown greyed at the input's right while the
+/// input is empty, so the key to reach it is in view where it's used (`response` is the input's):
+///
+/// ```no_run
+/// # fn search(ui: &mut patina::egui::Ui, query: &mut String) {
+/// let response = ui.add(patina::dialog::text_edit(ui, query).hint_text("Search"));
+/// patina::dialog::shortcut_hint(ui, &response, query.is_empty(), "Ctrl+P");
+/// # }
+/// ```
+pub fn shortcut_hint(ui: &Ui, response: &egui::Response, empty: bool, shortcut: &str) {
+    if !empty || shortcut.is_empty() {
+        return;
+    }
+    let size = input_size(ui.ctx());
+    let at = egui::pos2(response.rect.right() - size.padding.x, response.rect.center().y);
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap(shortcut.to_string(), font, ui.visuals().weak_text_color());
+    // Not over the hint text, in a box too narrow for both.
+    if galley.size().x + 2.0 * size.padding.x > response.rect.width() / 2.0 {
+        return;
+    }
+    let pos = egui::Align2::RIGHT_CENTER.anchor_size(at, galley.size()).min;
+    ui.painter().with_clip_rect(response.rect).galley(pos, galley, ui.visuals().weak_text_color());
+}
+
 /// The button Enter presses, in the skin's accent (its selection colours),
 /// where the others are plain.
 pub fn primary(ui: &Ui, text: impl Into<String>) -> Button<'static> {

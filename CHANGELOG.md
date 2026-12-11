@@ -23,6 +23,9 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `dialog::shortcut_hint`: the shortcut that reaches an input, greyed at its right while it's
+  empty. `FolderTree::set_filter_shortcut` shows one in the filter box, `focus_filter` gives the
+  box the keyboard, and `filter_focused` says whether it has it.
 - `FolderTree::opened` and `FolderTree::open_folders`: the folders open in a tree, for an app to
   keep between runs and open again.
 - `highlight`: a Containerfile syntax of its own, in place of bat's Dockerfile: images, stages,

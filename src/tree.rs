@@ -100,6 +100,10 @@ pub struct FolderTree {
     rows: Vec<Row>,
     /// Folders to open when they're next drawn: ones an app kept from its last run.
     opening: std::collections::HashSet<PathBuf>,
+    /// The filter box is to take the keyboard when it's next drawn.
+    focus_filter: bool,
+    /// The app's shortcut to the filter box, shown in it.
+    filter_shortcut: String,
 }
 
 /// Folders listed at once while a filter looks through the whole tree.
@@ -138,6 +142,8 @@ impl FolderTree {
             kb_scroll: false,
             rows: Vec::new(),
             opening: Default::default(),
+            focus_filter: false,
+            filter_shortcut: String::new(),
         }
     }
 
@@ -165,6 +171,22 @@ impl FolderTree {
     pub fn lister(mut self, lister: Lister) -> Self {
         self.lister = Some(lister);
         self
+    }
+
+    /// Gives the filter box the keyboard when it's next drawn, for an app's shortcut to it.
+    pub fn focus_filter(&mut self) {
+        self.focus_filter = true;
+    }
+
+    /// The app's shortcut to the filter box (as `Context::format_shortcut` writes it), shown
+    /// greyed at the box's right while it's empty; empty for none.
+    pub fn set_filter_shortcut(&mut self, shortcut: impl Into<String>) {
+        self.filter_shortcut = shortcut.into();
+    }
+
+    /// Whether the filter box has the keyboard.
+    pub fn filter_focused(&self, ctx: &egui::Context) -> bool {
+        ctx.memory(|m| m.has_focus(egui::Id::new("folder_tree_filter")))
     }
 
     /// A box for the filter, to go above [`Self::show`]: as it's typed in, the
@@ -195,6 +217,10 @@ impl FolderTree {
             .hint_text(crate::fl!("tree-filter-hint"))
             .desired_width(f32::INFINITY);
         let resp = ui.add(edit);
+        crate::dialog::shortcut_hint(ui, &resp, self.filter.is_empty(), &self.filter_shortcut);
+        if std::mem::take(&mut self.focus_filter) {
+            resp.request_focus();
+        }
         if resp.has_focus() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.filter.clear();
             changed = true;
