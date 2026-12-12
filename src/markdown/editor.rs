@@ -205,6 +205,8 @@ pub struct Editor {
     image_room: f32,
     /// Only showing: no edits, no caret; links are followed by the app.
     read_only: bool,
+    /// Only as tall as the document: no space below to click into, for a popup.
+    fit: bool,
     /// A link clicked while read-only, for the app to follow.
     link: Option<String>,
     /// Text to find, lower-cased by character; marked wherever it appears.
@@ -236,6 +238,7 @@ impl Editor {
             dir: None,
             image_room: 0.0,
             read_only: false,
+            fit: false,
             link: None,
             search: Vec::new(),
             scroll_to_selection: false,
@@ -310,6 +313,12 @@ impl Editor {
     /// Only show the document: select and copy, follow links, no edits.
     pub fn set_read_only(&mut self, read_only: bool) {
         self.read_only = read_only;
+    }
+
+    /// Take only the height the document needs, with no space below it to click into: for a
+    /// popup or tooltip that shows a little markdown, read-only.
+    pub fn set_fit(&mut self, fit: bool) {
+        self.fit = fit;
     }
 
     /// A link clicked while read-only, once: a URL, or a path as the
@@ -1405,8 +1414,8 @@ impl Editor {
 
         // The empty space below the text puts the cursor at the end.
         let rest = ui.available_size_before_wrap();
-        let (below, below_resp) =
-            ui.allocate_exact_size(vec2(width, rest.y.max(40.0)), Sense::click());
+        let below = if self.fit { 0.0 } else { rest.y.max(40.0) };
+        let (below, below_resp) = ui.allocate_exact_size(vec2(width, below), Sense::click());
         let area = Rect::from_min_max(top, below.max);
         ui.interact(area, self.id, Sense::focusable_noninteractive());
         self.placed = placed;
