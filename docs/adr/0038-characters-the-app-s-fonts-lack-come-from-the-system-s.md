@@ -38,7 +38,9 @@ Considered and ruled out:
   regular weight on a tie). Faces with no outlines (bitmap colour emoji) are skipped.
 - Each face picked is added to every family at lowest priority, so the app's own fonts still win.
   Faces an app's later `set_fonts` drops are added again.
-- `fallback::generation()` counts the faces added, for an app's cache of laid-out text.
+- `fallback::generation(ctx)` counts the faces added that egui has loaded, for an app's cache of
+  laid-out text: counted from the fonts in use, since a galley laid out before they load is drawn
+  from an atlas that's gone.
 
 ## Consequences
 

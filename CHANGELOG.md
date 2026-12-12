@@ -25,7 +25,7 @@ is added there in the same commit (ADR-0025).
 
 - `fallback` (feature `fallback`): characters the app's fonts lack are found among the
   system's fonts and added after the app's own (ADR-0038). Call `fallback::cover(ctx, text)` with
-  text as it's loaded or changes; a cache of laid-out text checks `fallback::generation()`.
+  text as it's loaded or changes; a cache of laid-out text checks `fallback::generation(ctx)`.
 - `dialog::shortcut_hint`: the shortcut that reaches an input, greyed at its right while it's
   empty. `FolderTree::set_filter_shortcut` shows one in the filter box, `focus_filter` gives the
   box the keyboard, and `filter_focused` says whether it has it.

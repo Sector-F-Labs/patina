@@ -9,7 +9,6 @@
 //! Colour emoji are [`crate::emoji`]'s: a face with no outlines (a bitmap emoji font) isn't added.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Mutex, OnceLock};
 
@@ -27,7 +26,6 @@ struct State {
 }
 
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
-static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 fn state() -> &'static Mutex<State> {
     STATE.get_or_init(|| {
@@ -51,11 +49,16 @@ fn state() -> &'static Mutex<State> {
     })
 }
 
-/// Counts the faces added: a cache of laid-out text that keeps its galleys between frames should
-/// lay them out again when this changes, or the boxes stay.
-pub fn generation() -> u64 {
-    GENERATION.load(Ordering::Relaxed)
+/// Counts the faces added that egui has loaded: a cache of laid-out text that keeps its galleys
+/// between frames lays them out again when this changes. Counted from the fonts in use, not the
+/// faces asked for: a face is asked for from a thread, loaded at the start of a later frame, and
+/// a galley laid out with the fonts before is drawn from an atlas that's gone (garbled glyphs).
+pub fn generation(ctx: &Context) -> usize {
+    ctx.fonts(|f| f.definitions().font_data.keys().filter(|name| name.starts_with(PREFIX)).count())
 }
+
+/// Names the faces added.
+const PREFIX: &str = "fallback:";
 
 /// Makes sure the characters of `text` can be drawn: those no font family has are looked for among
 /// the system's fonts, once each, on a thread, and the faces found are added to every family. Cheap
@@ -129,13 +132,12 @@ fn add(ctx: &Context, db: &fontdb::Database, missing: &[char], used: &mut HashSe
         else {
             continue;
         };
-        let name = format!("fallback:{}", face.post_script_name);
+        let name = format!("{PREFIX}{}", face.post_script_name);
         insert(ctx, &name, data.clone());
         state().lock().expect("fallback state").added.push((name, data));
         added = true;
     }
     if added {
-        GENERATION.fetch_add(1, Ordering::Relaxed);
         ctx.request_repaint();
     }
 }
@@ -204,8 +206,9 @@ mod tests {
         let mut db = fontdb::Database::new();
         db.load_system_fonts();
         add(&ctx, &db, &['ᚠ'], &mut HashSet::new());
-        assert_eq!(generation(), 1);
+        assert_eq!(generation(&ctx), 0, "loaded at the next frame");
         let _ = ctx.run_ui(Default::default(), |_| {});
+        assert_eq!(generation(&ctx), 1);
         assert!(ctx.fonts_mut(|f| f.has_glyph(&FontId::proportional(14.0), 'ᚠ')));
     }
 }
