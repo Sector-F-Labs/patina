@@ -316,7 +316,8 @@ impl Editor {
     }
 
     /// Take only the height the document needs, with no space below it to click into and no empty
-    /// paragraph after a closing table or code: for a popup that shows a little markdown, read-only.
+    /// paragraph after a closing table or code, and no Copy on code blocks: for a popup that shows
+    /// a little markdown, read-only.
     pub fn set_fit(&mut self, fit: bool) {
         self.fit = fit;
     }
@@ -1374,7 +1375,7 @@ impl Editor {
                         !self.read_only,
                     ),
                     Para::Code { lang, code } => {
-                        embeds::code(ui, lang, code, code_id(self.id, i), !self.read_only)
+                        embeds::code_block(ui, lang, code, code_id(self.id, i), !self.read_only, !self.fit)
                     }
                     Para::Image(image) => {
                         let (dir, id, editable) = (

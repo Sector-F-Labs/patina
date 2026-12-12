@@ -660,6 +660,19 @@ pub fn code(
     id: Id,
     editable: bool,
 ) -> EmbedResponse {
+    code_block(ui, lang, code, id, editable, true)
+}
+
+/// A code block, as [`code`]; with `copy` off and not `editable`, it has no Copy button, as
+/// in a popup ([`super::Editor::set_fit`]).
+pub(crate) fn code_block(
+    ui: &mut egui::Ui,
+    lang: &mut String,
+    code: &mut String,
+    id: Id,
+    editable: bool,
+    copy: bool,
+) -> EmbedResponse {
     let mut out = EmbedResponse::default();
     // The text-field background, as editors use (ADR-0026).
     let fill = ui.visuals().extreme_bg_color;
@@ -672,6 +685,9 @@ pub fn code(
             let shown = language_name(shown);
             if !editable {
                 ui.label(RichText::new(shown).weak().small());
+                if !copy {
+                    return;
+                }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .small_button(crate::fl!("code-copy"))

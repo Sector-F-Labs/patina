@@ -24,7 +24,7 @@ is added there in the same commit (ADR-0025).
 ### Added
 
 - `markdown::Editor::set_fit`: the editor takes only the height its document needs, with no space
-  below to click into and no empty paragraph after closing code, for a popup showing a little markdown (Programmer's hovers).
+  below to click into no empty paragraph after closing code, and no Copy on code blocks, for a popup showing a little markdown (Programmer's hovers).
 - `fallback` (feature `fallback`): characters the app's fonts lack are found among the
   system's fonts and added after the app's own (ADR-0038). Call `fallback::cover(ctx, text)` with
   text as it's loaded or changes; a cache of laid-out text checks `fallback::generation(ctx)`.
