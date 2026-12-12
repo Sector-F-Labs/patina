@@ -18,6 +18,8 @@
 //! - [`open`]: opens files and folders in the desktop's apps, not the browser.
 //! - [`emoji`] (feature `emoji`): colour emoji, which egui can't draw, as
 //!   images from a bundled Noto Color Emoji.
+//! - [`fallback`] (feature `fallback`): characters the app's fonts lack,
+//!   drawn from the system's fonts.
 //! - [`markdown`] (feature `markdown`): markdown shown and edited as Notebook
 //!   does, read-only for documentation; source files highlighted.
 
@@ -25,6 +27,8 @@ pub mod appearance;
 pub mod dialog;
 #[cfg(feature = "emoji")]
 pub mod emoji;
+#[cfg(feature = "fallback")]
+pub mod fallback;
 pub mod frame;
 #[cfg(feature = "highlight")]
 pub mod highlight;
