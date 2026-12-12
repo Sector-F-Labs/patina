@@ -315,8 +315,8 @@ impl Editor {
         self.read_only = read_only;
     }
 
-    /// Take only the height the document needs, with no space below it to click into: for a
-    /// popup or tooltip that shows a little markdown, read-only.
+    /// Take only the height the document needs, with no space below it to click into and no empty
+    /// paragraph after a closing table or code: for a popup that shows a little markdown, read-only.
     pub fn set_fit(&mut self, fit: bool) {
         self.fit = fit;
     }
@@ -1291,6 +1291,14 @@ impl Editor {
         let mark = visuals.selection.bg_fill.gamma_multiply(0.35);
 
         for i in 0..self.paras.len() {
+            // Fitted, the empty paragraph kept after a closing table or code isn't shown.
+            if self.fit
+                && i > 0
+                && i + 1 == self.paras.len()
+                && matches!(&self.paras[i], Para::Text(line) if doc::len(&line.spans) == 0)
+            {
+                continue;
+            }
             if let Para::Text(line) = &self.paras[i] {
                 let look = Look::of(&line.block);
                 ui.add_space(look.before);
