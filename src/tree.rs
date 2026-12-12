@@ -300,6 +300,24 @@ impl FolderTree {
         }
     }
 
+    /// Lists `path` again on a worker thread if it's listed, keeping its rows
+    /// shown until the new listing comes: for a folder another program changed,
+    /// so the tree doesn't flash a spinner.
+    pub fn relist(&mut self, path: &Path, ctx: &egui::Context) {
+        if matches!(self.children.get(path), Some(Children::Loaded(_))) {
+            self.spawn_listing(path, ctx);
+        }
+    }
+
+    /// The folders whose listings the tree holds: the ones an app could watch
+    /// for [`Self::relist`].
+    pub fn listed(&self) -> impl Iterator<Item = &Path> {
+        self.children
+            .iter()
+            .filter(|(_, c)| matches!(c, Children::Loaded(_)))
+            .map(|(p, _)| p.as_path())
+    }
+
     pub fn poll(&mut self) {
         while let Ok(Listing { path, result }) = self.rx.try_recv() {
             let children = match result {
@@ -312,6 +330,10 @@ impl FolderTree {
 
     fn request(&mut self, path: &Path, ctx: &egui::Context) {
         self.children.insert(path.to_path_buf(), Children::Loading);
+        self.spawn_listing(path, ctx);
+    }
+
+    fn spawn_listing(&self, path: &Path, ctx: &egui::Context) {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         let path = path.to_path_buf();
@@ -765,6 +787,43 @@ mod tests {
         let pitch = ys[1] - ys[0];
         assert!((pitch - super::ROW).abs() <= 1.0, "{pitch}");
         assert!((ys[2] - ys[1] - pitch).abs() < 0.01);
+    }
+
+    #[test]
+    fn relist_shows_a_new_file_without_a_spinner_between() {
+        let dir = std::env::temp_dir().join(format!("patina-relist-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "").unwrap();
+        let ctx = egui::Context::default();
+        let mut tree = super::FolderTree::new(dir.clone(), "dir".into()).files(true);
+        let names = |tree: &super::FolderTree| match tree.children.get(&dir) {
+            Some(super::Children::Loaded(list)) => {
+                Some(list.iter().map(|i| i.name.clone()).collect::<Vec<_>>())
+            }
+            _ => None,
+        };
+        let wait = |tree: &mut super::FolderTree, want: usize| {
+            let start = std::time::Instant::now();
+            while start.elapsed().as_secs() < 5 {
+                tree.poll();
+                if names(tree).is_some_and(|n| n.len() == want) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            panic!("never listed {want}");
+        };
+        tree.request(&dir, &ctx);
+        wait(&mut tree, 1);
+        assert_eq!(tree.listed().collect::<Vec<_>>(), vec![dir.as_path()]);
+        std::fs::write(dir.join("b.txt"), "").unwrap();
+        tree.relist(&dir, &ctx);
+        // The old listing stays until the new one comes.
+        assert!(names(&tree).is_some());
+        wait(&mut tree, 2);
+        assert_eq!(names(&tree).unwrap(), ["a.txt", "b.txt"]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Whether egui flagged a widget id clash (a red box and a fire) in any

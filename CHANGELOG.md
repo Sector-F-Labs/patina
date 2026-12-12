@@ -23,6 +23,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `FolderTree::relist` lists a folder again while its rows stay shown, and `FolderTree::listed`
+  gives the folders listed, for an app to watch and show files another program creates or removes.
 - `markdown::Editor::set_fit`: the editor takes only the height its document needs, with no space
   below to click into no empty paragraph after closing code, and no Copy on code blocks, for a popup showing a little markdown (Programmer's hovers).
 - `fallback` (feature `fallback`): characters the app's fonts lack are found among the
