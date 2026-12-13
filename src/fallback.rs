@@ -45,7 +45,11 @@ fn state() -> &'static Mutex<State> {
                 }
             })
             .expect("font fallback thread");
-        Mutex::new(State { asked: HashSet::new(), added: Vec::new(), search })
+        Mutex::new(State {
+            asked: HashSet::new(),
+            added: Vec::new(),
+            search,
+        })
     })
 }
 
@@ -54,7 +58,13 @@ fn state() -> &'static Mutex<State> {
 /// faces asked for: a face is asked for from a thread, loaded at the start of a later frame, and
 /// a galley laid out with the fonts before is drawn from an atlas that's gone (garbled glyphs).
 pub fn generation(ctx: &Context) -> usize {
-    ctx.fonts(|f| f.definitions().font_data.keys().filter(|name| name.starts_with(PREFIX)).count())
+    ctx.fonts(|f| {
+        f.definitions()
+            .font_data
+            .keys()
+            .filter(|name| name.starts_with(PREFIX))
+            .count()
+    })
 }
 
 /// Names the faces added.
@@ -87,8 +97,11 @@ pub fn cover(ctx: &Context, text: &str) {
         return;
     }
     let families = [FontId::proportional(14.0), FontId::monospace(14.0)];
-    let missing: Vec<char> =
-        ctx.fonts_mut(|f| new.into_iter().filter(|&c| families.iter().any(|id| !f.has_glyph(id, c))).collect());
+    let missing: Vec<char> = ctx.fonts_mut(|f| {
+        new.into_iter()
+            .filter(|&c| families.iter().any(|id| !f.has_glyph(id, c)))
+            .collect()
+    });
     if !missing.is_empty() {
         let _ = state.search.send((missing, ctx.clone()));
     }
@@ -97,8 +110,18 @@ pub fn cover(ctx: &Context, text: &str) {
 /// Adds a face to every family, last.
 fn insert(ctx: &Context, name: &str, data: FontData) {
     let families = ctx.fonts(|f| f.families());
-    let families = families.into_iter().map(|family| InsertFontFamily { family, priority: FontPriority::Lowest }).collect();
-    ctx.add_font(FontInsert { name: name.to_string(), data, families });
+    let families = families
+        .into_iter()
+        .map(|family| InsertFontFamily {
+            family,
+            priority: FontPriority::Lowest,
+        })
+        .collect();
+    ctx.add_font(FontInsert {
+        name: name.to_string(),
+        data,
+        families,
+    });
 }
 
 /// Finds faces for `missing` and adds them.
@@ -114,12 +137,22 @@ fn add(ctx: &Context, db: &fontdb::Database, missing: &[char], used: &mut HashSe
                 if tables.glyf.is_none() && tables.cff.is_none() && tables.cff2.is_none() {
                     return None;
                 }
-                Some(missing.iter().copied().filter(|&c| parsed.glyph_index(c).is_some()).collect::<Vec<char>>())
+                Some(
+                    missing
+                        .iter()
+                        .copied()
+                        .filter(|&c| parsed.glyph_index(c).is_some())
+                        .collect::<Vec<char>>(),
+                )
             })
             .flatten()
             .unwrap_or_default();
         if !has.is_empty() {
-            faces.push(Candidate { id: faces.len(), has, rank: rank(face) });
+            faces.push(Candidate {
+                id: faces.len(),
+                has,
+                rank: rank(face),
+            });
             info.insert(faces.len() - 1, face.id);
         }
     }
@@ -128,13 +161,20 @@ fn add(ctx: &Context, db: &fontdb::Database, missing: &[char], used: &mut HashSe
         let id = info[&pick];
         used.insert(id);
         let Some(face) = db.face(id) else { continue };
-        let Some(data) = db.with_face_data(id, |data, index| FontData { font: data.to_vec().into(), index, tweak: Default::default() })
-        else {
+        let Some(data) = db.with_face_data(id, |data, index| FontData {
+            font: data.to_vec().into(),
+            index,
+            tweak: Default::default(),
+        }) else {
             continue;
         };
         let name = format!("{PREFIX}{}", face.post_script_name);
         insert(ctx, &name, data.clone());
-        state().lock().expect("fallback state").added.push((name, data));
+        state()
+            .lock()
+            .expect("fallback state")
+            .added
+            .push((name, data));
         added = true;
     }
     if added {
@@ -144,7 +184,11 @@ fn add(ctx: &Context, db: &fontdb::Database, missing: &[char], used: &mut HashSe
 
 /// How plain a face is, lower first: upright, regular weight, normal width.
 fn rank(face: &fontdb::FaceInfo) -> u32 {
-    let style = if face.style == fontdb::Style::Normal { 0 } else { 1000 };
+    let style = if face.style == fontdb::Style::Normal {
+        0
+    } else {
+        1000
+    };
     style + face.weight.0.abs_diff(400) as u32 + face.stretch.to_number().abs_diff(5) as u32 * 10
 }
 
@@ -182,13 +226,23 @@ mod tests {
     use super::*;
 
     fn face(id: usize, has: &str, rank: u32) -> Candidate {
-        Candidate { id, has: has.chars().collect(), rank }
+        Candidate {
+            id,
+            has: has.chars().collect(),
+            rank,
+        }
     }
 
     #[test]
     fn the_fewest_faces_cover_the_most_the_plainest_first() {
         let missing: Vec<char> = "ᚠᚢᚦαβ".chars().collect();
-        let faces = vec![face(0, "ᚠ", 0), face(1, "ᚠᚢᚦ", 1000), face(2, "ᚠᚢᚦ", 0), face(3, "αβ", 0), face(4, "β", 0)];
+        let faces = vec![
+            face(0, "ᚠ", 0),
+            face(1, "ᚠᚢᚦ", 1000),
+            face(2, "ᚠᚢᚦ", 0),
+            face(3, "αβ", 0),
+            face(4, "β", 0),
+        ];
         assert_eq!(pick(&missing, faces), [2, 3]);
     }
 

@@ -60,6 +60,24 @@ pub enum Nav {
     Activate,
 }
 
+/// What an app puts in a row's right-click menu ([`FolderTree::show_with_menu`]): the row's
+/// path and whether it's a folder. Right-clicking the space below the rows gives the root.
+pub type RowMenu<'a> = &'a mut dyn FnMut(&mut egui::Ui, &Path, bool);
+
+/// What drawing the rows gives: the row clicked, and the app's menu to put on each.
+struct Drawn<'m> {
+    clicked: Option<PathBuf>,
+    menu: Option<RowMenu<'m>>,
+}
+
+impl Drawn<'_> {
+    fn menu(&mut self, resp: &egui::Response, path: &Path, folder: bool) {
+        if let Some(menu) = self.menu.as_mut() {
+            resp.context_menu(|ui| menu(ui, path, folder));
+        }
+    }
+}
+
 /// A row as drawn, for the keyboard to move through.
 struct Row {
     path: PathBuf,
@@ -352,26 +370,60 @@ impl FolderTree {
     /// Draws the tree; returns a folder, or with [`Self::files`] a file, the
     /// user clicked. `current` is shown selected.
     pub fn show(&mut self, ui: &mut egui::Ui, current: &Path) -> Option<PathBuf> {
+        self.show_menu(ui, current, None)
+    }
+
+    /// [`Self::show`], with `menu` drawing each row's right-click menu, and the root's in the
+    /// space below the rows: for an app to make, rename or remove files there.
+    pub fn show_with_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        current: &Path,
+        menu: RowMenu<'_>,
+    ) -> Option<PathBuf> {
+        self.show_menu(ui, current, Some(menu))
+    }
+
+    fn show_menu(
+        &mut self,
+        ui: &mut egui::Ui,
+        current: &Path,
+        menu: Option<RowMenu<'_>>,
+    ) -> Option<PathBuf> {
+        let mut drawn = Drawn {
+            clicked: None,
+            menu,
+        };
         // Hovering a row must not resize it (see `skin::steady_controls`).
         ui.scope(|ui| {
             row_spacing(ui);
             crate::skin::steady_controls(ui);
-            self.show_rows(ui, current)
-        })
-        .inner
+            self.show_rows(ui, current, &mut drawn)
+        });
+        if drawn.menu.is_some() {
+            let size = ui.available_size().max(egui::Vec2::ZERO);
+            if size.x.is_finite() && size.y.is_finite() && size.y > 0.0 {
+                let below = ui.allocate_response(size, egui::Sense::click());
+                let root = self.root.clone();
+                drawn.menu(&below, &root, true);
+            }
+        }
+        drawn.clicked
     }
 
-    fn show_rows(&mut self, ui: &mut egui::Ui, current: &Path) -> Option<PathBuf> {
+    fn show_rows(&mut self, ui: &mut egui::Ui, current: &Path, drawn: &mut Drawn<'_>) {
         if !self.filter.trim().is_empty() {
-            return self.show_filtered(ui, current);
+            self.show_filtered(ui, current, drawn);
+            return;
         }
-        let mut clicked = None;
         let root = self.root.clone();
         let label = self.root_label.clone();
         self.rows.clear();
-        self.node(ui, &root, &label, current, true, &mut clicked);
+        self.node(ui, &root, &label, current, true, drawn);
         self.kb_scroll = false;
-        clicked.or_else(|| self.apply_nav(ui.ctx(), current))
+        if drawn.clicked.is_none() {
+            drawn.clicked = self.apply_nav(ui.ctx(), current);
+        }
     }
 
     /// Does what the keyboard asked, with the rows just drawn. A file to open comes back.
@@ -442,7 +494,7 @@ impl FolderTree {
     /// The filter's matches as a flat list: each name with the folder it's
     /// in, dimmed, beside it. Looks in each folder below the root, listing
     /// those not listed yet a few at a time.
-    fn show_filtered(&mut self, ui: &mut egui::Ui, _current: &Path) -> Option<PathBuf> {
+    fn show_filtered(&mut self, ui: &mut egui::Ui, _current: &Path, drawn: &mut Drawn<'_>) {
         let query = self.filter.clone();
         let (found, pending) = self.scan(&query, ui.ctx());
         let mut clicked = None;
@@ -489,6 +541,7 @@ impl FolderTree {
                 clicked = Some(item.path.clone());
                 self.cursor = n;
             }
+            drawn.menu(&resp, &item.path, item.folder);
             if n == self.cursor && std::mem::take(&mut self.cursor_moved) {
                 resp.scroll_to_me(None);
             }
@@ -516,7 +569,7 @@ impl FolderTree {
                     .small(),
             );
         }
-        clicked
+        drawn.clicked = clicked;
     }
 
     /// The entries below the root whose names match `query` ([`fuzzy`]), best
@@ -573,7 +626,7 @@ impl FolderTree {
         name: &str,
         current: &Path,
         is_root: bool,
-        clicked: &mut Option<PathBuf>,
+        drawn: &mut Drawn<'_>,
     ) {
         let id = ui.make_persistent_id(("folder_tree", path));
         let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, is_root);
@@ -599,13 +652,14 @@ impl FolderTree {
         let here = self.kb_shown && self.kb.as_deref() == Some(path);
         let scroll = here && self.kb_scroll;
 
-        let header = |ui: &mut egui::Ui, clicked: &mut Option<PathBuf>| {
+        let header = |ui: &mut egui::Ui, drawn: &mut Drawn<'_>| {
             let resp = ui
                 .selectable_label(is_current || here, &label)
                 .on_hover_text(path.display().to_string());
             if resp.clicked() {
-                *clicked = Some(path.to_path_buf());
+                drawn.clicked = Some(path.to_path_buf());
             }
+            drawn.menu(&resp, path, true);
             if scroll {
                 resp.scroll_to_me(None);
             }
@@ -617,14 +671,14 @@ impl FolderTree {
             let resp = ui
                 .horizontal(|ui| {
                     ui.add_space(ui.spacing().icon_width + ui.spacing().icon_spacing);
-                    header(ui, clicked)
+                    header(ui, drawn)
                 })
                 .inner;
             self.finish_reveal(path, &resp);
             return;
         }
 
-        let header_resp = state.show_header(ui, |ui| header(ui, clicked));
+        let header_resp = state.show_header(ui, |ui| header(ui, drawn));
         let (_, header_out, _) = header_resp.body(|ui| match self.children.get(path) {
             None => {
                 self.request(path, ui.ctx());
@@ -639,9 +693,9 @@ impl FolderTree {
             Some(Children::Loaded(list)) => {
                 for item in list.clone() {
                     if item.folder {
-                        self.node(ui, &item.path, &item.name, current, false, clicked);
+                        self.node(ui, &item.path, &item.name, current, false, drawn);
                     } else {
-                        self.file(ui, &item, current, clicked);
+                        self.file(ui, &item, current, drawn);
                     }
                 }
             }
@@ -650,13 +704,7 @@ impl FolderTree {
     }
 
     /// A file: a leaf, lined up with the folders' names.
-    fn file(
-        &mut self,
-        ui: &mut egui::Ui,
-        item: &Item,
-        current: &Path,
-        clicked: &mut Option<PathBuf>,
-    ) {
+    fn file(&mut self, ui: &mut egui::Ui, item: &Item, current: &Path, drawn: &mut Drawn<'_>) {
         self.rows.push(Row {
             path: item.path.clone(),
             dir: false,
@@ -674,8 +722,9 @@ impl FolderTree {
             })
             .inner;
         if resp.clicked() {
-            *clicked = Some(item.path.clone());
+            drawn.clicked = Some(item.path.clone());
         }
+        drawn.menu(&resp, &item.path, false);
         if here && self.kb_scroll {
             resp.scroll_to_me(None);
         }
@@ -787,6 +836,58 @@ mod tests {
         let pitch = ys[1] - ys[0];
         assert!((pitch - super::ROW).abs() <= 1.0, "{pitch}");
         assert!((ys[2] - ys[1] - pitch).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_right_click_gives_the_apps_menu_the_row_or_the_root_below() {
+        let dir = std::env::temp_dir().join(format!("patina-menu-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "").unwrap();
+        let ctx = egui::Context::default();
+        let mut tree = super::FolderTree::new(dir.clone(), "dir".into()).files(true);
+        let frame = |tree: &mut super::FolderTree, events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                events,
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(300.0, 400.0),
+                )),
+                ..Default::default()
+            };
+            let mut asked_now = Vec::new();
+            let _ = ctx.run_ui(input, |ui| {
+                tree.poll();
+                tree.show_with_menu(ui, std::path::Path::new(""), &mut |_, path, folder| {
+                    asked_now.push((path.to_path_buf(), folder));
+                });
+            });
+            asked_now.pop()
+        };
+        let start = std::time::Instant::now();
+        while !matches!(tree.children.get(&dir), Some(super::Children::Loaded(_))) {
+            assert!(start.elapsed().as_secs() < 5, "never listed");
+            frame(&mut tree, vec![]);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        frame(&mut tree, vec![]);
+        let click = |y: f32| {
+            let pos = egui::pos2(40.0, y);
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Default::default(),
+            };
+            vec![egui::Event::PointerMoved(pos), button(true), button(false)]
+        };
+        // The file, the tree's second row.
+        frame(&mut tree, click(super::ROW * 1.5));
+        assert_eq!(frame(&mut tree, vec![]), Some((dir.join("a.txt"), false)));
+        // Well below the rows: the menu there is the root's.
+        frame(&mut tree, click(390.0));
+        assert_eq!(frame(&mut tree, vec![]), Some((dir.clone(), true)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

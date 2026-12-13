@@ -703,7 +703,11 @@ pub(crate) fn code_block(
                 .selected_text(shown)
                 .show_ui(ui, |ui| {
                     for (tag, name) in LANGUAGES {
-                        if ui.selectable_label(lang == tag, language_name(name)).clicked() && lang != tag {
+                        if ui
+                            .selectable_label(lang == tag, language_name(name))
+                            .clicked()
+                            && lang != tag
+                        {
                             *lang = tag.to_string();
                             out.changed = true;
                         }

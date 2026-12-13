@@ -137,15 +137,24 @@ pub fn shortcut_hint(ui: &Ui, response: &egui::Response, empty: bool, shortcut: 
         return;
     }
     let size = input_size(ui.ctx());
-    let at = egui::pos2(response.rect.right() - size.padding.x, response.rect.center().y);
+    let at = egui::pos2(
+        response.rect.right() - size.padding.x,
+        response.rect.center().y,
+    );
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(shortcut.to_string(), font, ui.visuals().weak_text_color());
+    let galley =
+        ui.painter()
+            .layout_no_wrap(shortcut.to_string(), font, ui.visuals().weak_text_color());
     // Not over the hint text, in a box too narrow for both.
     if galley.size().x + 2.0 * size.padding.x > response.rect.width() / 2.0 {
         return;
     }
-    let pos = egui::Align2::RIGHT_CENTER.anchor_size(at, galley.size()).min;
-    ui.painter().with_clip_rect(response.rect).galley(pos, galley, ui.visuals().weak_text_color());
+    let pos = egui::Align2::RIGHT_CENTER
+        .anchor_size(at, galley.size())
+        .min;
+    ui.painter()
+        .with_clip_rect(response.rect)
+        .galley(pos, galley, ui.visuals().weak_text_color());
 }
 
 /// The button Enter presses, in the skin's accent (its selection colours),

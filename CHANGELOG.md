@@ -23,6 +23,9 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `FolderTree::show_with_menu`: `show`, with a closure drawing each row's right-click menu, given
+  the row's path and whether it's a folder; the space below the rows gives the root. For an app
+  to make or remove files from the tree.
 - `FolderTree::relist` lists a folder again while its rows stay shown, and `FolderTree::listed`
   gives the folders listed, for an app to watch and show files another program creates or removes.
 - `markdown::Editor::set_fit`: the editor takes only the height its document needs, with no space
