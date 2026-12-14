@@ -74,6 +74,7 @@ mechanics of adding one. Patina apps should keep ADRs the same way
 | [0030](0030-the-frame-asks-the-compositor-for-the-window-shadow.md) | The frame asks the compositor for the window's shadow: `frame::shadow::request` | Accepted |
 | [0031](0031-colour-emoji-from-teleprinter.md) | Colour emoji are Patina's: the Teleprinter code, bundled and shared | Accepted |
 | [0032](0032-dialog-buttons-are-the-title-bar-s-size.md) | Dialog buttons are the title bar's size: `patina::dialog` | Accepted |
+| [0039](0039-a-skin-can-follow-the-desktop-s-style.md) | A skin can follow the desktop's style with a `[dark]` face; Adwaita is built in with one | Accepted |
 | [0038](0038-characters-the-app-s-fonts-lack-come-from-the-system-s.md) | Characters the app's fonts lack come from the system's fonts: `patina::fallback` | Proposed |
 | [0037](0037-wording-lives-in-fluent-files.md) | Wording lives in Fluent files, checked at compile time: `patina::i18n!`, `patina::fl!` | Accepted |
 | [0036](0036-menus-are-data-drawn-by-the-platform.md) | Menus are data the app describes and the platform draws: `menu::Menus`, egui or native | Proposed |
@@ -139,3 +140,5 @@ flowchart TD
 - An app needs the tree to hide folders such as `target/`, or what `.gitignore` names. See
   [ADR-0029](0029-the-folder-tree-can-list-files.md).
 - A component only one app uses keeps growing app-specific options. Move it back into the app.
+- A skin with a `[dark]` face, or Adwaita, looks wrong in one style: the faces are chosen by
+  `visuals().dark_mode`. See [ADR-0039](0039-a-skin-can-follow-the-desktop-s-style.md).

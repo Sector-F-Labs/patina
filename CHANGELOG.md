@@ -23,6 +23,10 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- An Adwaita skin, built in: libadwaita's colours, light or dark as the desktop's style is
+  (ADR-0039).
+- A skin's `[dark]` section, with `colors`, `controls` and `window`, gives it a dark face: such a
+  skin follows the desktop's light or dark style, and `Skin::follows_desktop` is true for it.
 - `FolderTree::show_with_menu`: `show`, with a closure drawing each row's right-click menu, given
   the row's path and whether it's a folder; the space below the rows gives the root. For an app
   to make or remove files from the tree.

@@ -31,6 +31,7 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         "dark-orange.toml",
         include_str!("../skins/dark-orange.toml"),
     ),
+    ("adwaita.toml", include_str!("../skins/adwaita.toml")),
     ("calendar.toml", include_str!("../skins/calendar.toml")),
     (
         "everforest-dark.toml",
@@ -76,6 +77,11 @@ pub struct Skin {
     /// The desktop bar and the menus that match it.
     #[serde(default)]
     pub bar: BarSkin,
+    /// The skin's colours for when the desktop's style is dark. A skin with a
+    /// `[dark]` section follows the desktop's light or dark style as Default
+    /// does: the top-level sections are its light face, and `base` is ignored.
+    #[serde(default)]
+    pub dark: Option<Face>,
     /// The `[app.*]` sections, unread until an app asks for its own.
     #[serde(default)]
     pub app: toml::Table,
@@ -85,6 +91,15 @@ pub struct Skin {
     /// Ignored keys and other things worth telling the author.
     #[serde(skip)]
     pub warnings: Vec<String>,
+}
+
+/// The colour sections of a skin, as a `[dark]` section repeats them.
+/// Each section given replaces the light face's whole section.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Face {
+    pub colors: Option<Colors>,
+    pub controls: Option<Controls>,
+    pub window: Option<WindowSkin>,
 }
 
 /// The base palette every app uses.
@@ -203,16 +218,30 @@ impl Skin {
             controls: Controls::default(),
             window: WindowSkin::default(),
             bar: BarSkin::default(),
+            dark: None,
             app: toml::Table::new(),
             path: None,
             warnings: Vec::new(),
         }
     }
 
-    /// Whether this skin follows the desktop's light/dark setting, as only
-    /// Default does; any other fixes its `base`.
+    /// Whether this skin follows the desktop's light/dark setting, as
+    /// Default and a skin with a `[dark]` section do; any other fixes its `base`.
     pub fn follows_desktop(&self) -> bool {
-        self.base.is_none()
+        self.base.is_none() || self.dark.is_some()
+    }
+
+    /// The colour sections for a dark or light desktop: the `[dark]` section's
+    /// where there is one and `dark` is true, else the top-level ones.
+    fn face(&self, dark: bool) -> (&Colors, &Controls, &WindowSkin) {
+        match self.dark.as_ref().filter(|_| dark) {
+            Some(d) => (
+                d.colors.as_ref().unwrap_or(&self.colors),
+                d.controls.as_ref().unwrap_or(&self.controls),
+                d.window.as_ref().unwrap_or(&self.window),
+            ),
+            None => (&self.colors, &self.controls, &self.window),
+        }
     }
 
     /// Parses a skin. Keys in the shared sections that this build doesn't
@@ -254,6 +283,21 @@ impl Skin {
     pub fn apply(&self, ctx: &egui::Context) {
         crate::dialog::set_input_size(ctx, self.input_size());
         let spacing = self.spacing();
+        if self.dark.is_some() {
+            // Light and dark faces in egui's two slots, chosen by the desktop.
+            ctx.set_theme(ThemePreference::System);
+            for slot in [EguiTheme::Dark, EguiTheme::Light] {
+                ctx.set_style_of(
+                    slot,
+                    egui::Style {
+                        visuals: self.visuals(slot.default_visuals()),
+                        spacing: spacing.clone(),
+                        ..Default::default()
+                    },
+                );
+            }
+            return;
+        }
         let Some(base) = self.base else {
             ctx.set_theme(ThemePreference::System);
             for slot in [EguiTheme::Dark, EguiTheme::Light] {
@@ -322,9 +366,9 @@ impl Skin {
 
     /// `base` (egui's visuals for this skin's `base`) with the skin's
     /// colours, rounding and shadows applied. Anything unset keeps `base`'s.
+    /// A skin with a `[dark]` section uses it when `base` is dark.
     pub fn visuals(&self, mut v: egui::Visuals) -> egui::Visuals {
-        let c = &self.colors;
-        let k = &self.controls;
+        let (c, k, _) = self.face(v.dark_mode);
         let get = |h: Option<Hex>| h.map(|h| h.0);
 
         if let Some(bg) = get(c.background) {
@@ -426,7 +470,7 @@ impl Skin {
     /// fall back to the `[controls]` colours applied to `v`. Call with the
     /// active visuals each frame, as Default's change with the desktop.
     pub fn frame_style(&self, v: &egui::Visuals) -> FrameStyle {
-        let w = &self.window;
+        let (_, _, w) = self.face(v.dark_mode);
         let wc = &w.controls;
         let base = FrameStyle::from_visuals(v);
         let or = |h: Option<Hex>, fallback: Color32| h.map(|h| h.0).unwrap_or(fallback);
@@ -596,6 +640,7 @@ mod tests {
             names,
             [
                 "Dark Orange",
+                "Adwaita",
                 "Calendar",
                 "Everforest Dark",
                 "Notebook",
@@ -642,6 +687,7 @@ mod tests {
             names,
             [
                 "Default",
+                "Adwaita",
                 "Calendar",
                 "Dark Orange",
                 "Everforest Dark",
@@ -649,7 +695,7 @@ mod tests {
                 "Steam Classic"
             ]
         );
-        let mine = &skins[2];
+        let mine = &skins[3];
         assert_eq!(mine.base, Some(Base::Light));
         assert!(mine.path.is_some());
         assert_eq!(errors.len(), 1, "{errors:?}");
@@ -678,6 +724,43 @@ mod tests {
             let skin = Skin::parse(text).unwrap_or_else(|e| panic!("{file}: {e}"));
             assert!(skin.warnings.is_empty(), "{file}: {:?}", skin.warnings);
         }
+    }
+
+    #[test]
+    fn a_dark_section_follows_the_desktop() {
+        let skin = Skin::parse(
+            "format = 1\nname = \"Both\"\nbase = \"light\"\n\
+             [colors]\nbackground = \"#FFFFFF\"\naccent = \"#0000FF\"\n\
+             [window]\ntitle_bar = \"#EEEEEE\"\n\
+             [dark.colors]\nbackground = \"#000000\"",
+        )
+        .unwrap();
+        assert!(skin.warnings.is_empty(), "{:?}", skin.warnings);
+        assert!(skin.follows_desktop());
+        let light = skin.visuals(egui::Visuals::light());
+        let dark = skin.visuals(egui::Visuals::dark());
+        assert_eq!(light.panel_fill, Color32::WHITE);
+        assert_eq!(dark.panel_fill, Color32::BLACK);
+        // The dark face's colours replace the whole section: no light accent.
+        assert_eq!(
+            dark.selection.bg_fill,
+            egui::Visuals::dark().selection.bg_fill
+        );
+        // A section the dark face leaves out is the light face's.
+        let frame = skin.frame_style(&dark).title_bar;
+        assert_eq!(frame, Color32::from_rgb(0xEE, 0xEE, 0xEE));
+
+        let ctx = egui::Context::default();
+        skin.apply(&ctx);
+        assert_eq!(ctx.options(|o| o.theme_preference), ThemePreference::System);
+        assert_eq!(
+            ctx.style_of(EguiTheme::Dark).visuals.panel_fill,
+            Color32::BLACK
+        );
+        assert_eq!(
+            ctx.style_of(EguiTheme::Light).visuals.panel_fill,
+            Color32::WHITE
+        );
     }
 
     #[test]

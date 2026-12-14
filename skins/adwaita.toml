@@ -1,0 +1,86 @@
+# Adwaita: GNOME's own look, from libadwaita's named colours
+# (https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/css-variables.html),
+# so Patina apps sit beside GTK 4 apps without a seam. It follows the desktop's
+# light or dark style as libadwaita does: the top-level sections are the light
+# style, [dark] the dark one. Where libadwaita mixes the text colour into the
+# background (dim text, borders, buttons), the mix is worked out here over the
+# window background, as a skin's colours are solid. Built into Patina.
+
+format = 1
+name = "Adwaita"
+author = "Divan"
+base = "light"
+corner_radius = 6         # buttons, entries, popovers
+shadows = true
+
+[colors]
+background = "#FAFAFB"    # --window-bg-color
+surface = "#FFFFFF"       # --view-bg-color
+surface_alt = "#F3F3F5"   # --secondary-sidebar-bg-color
+border = "#DCDCDD"        # --border-color: the text colour at 15%
+text = "#323237"          # --window-fg-color, rgb(0 0 6 / 80%)
+text_strong = "#000006"
+text_weak = "#8C8C8F"     # the text colour at --dim-opacity, 55%
+accent = "#3584E4"        # --accent-bg-color, blue
+accent_text = "#FFFFFF"   # --accent-fg-color
+link = "#0461BE"          # --accent-color
+warning = "#905400"       # --warning-color
+error = "#C30000"         # --error-color
+
+[controls]
+background = "#E6E6E7"    # a button: the text colour at 10%
+hover = "#DCDCDD"         # at 15%
+pressed = "#BEBEC0"       # at 30%
+text = "#323237"
+text_hover = "#323237"
+border = "#00000000"      # Adwaita's buttons have no outline
+
+[window]
+title_bar = "#FFFFFF"     # --headerbar-bg-color
+title_text = "#323237"    # --headerbar-fg-color
+border = "#DCDCDD"
+corner_radius = 15        # --window-radius
+
+[window.controls]
+icon = "#323237"
+icon_hover = "#323237"
+hover = "#E6E6E7"         # round buttons the colour of a button's hover
+pressed = "#D2D2D4"
+close_hover = "#E6E6E7"   # close doesn't turn red in Adwaita
+close_icon_hover = "#323237"
+
+[dark.colors]
+background = "#222226"    # --window-bg-color
+surface = "#1D1D20"       # --view-bg-color
+surface_alt = "#28282C"   # --secondary-sidebar-bg-color
+border = "#434347"        # --border-color: white at 15%
+text = "#FFFFFF"          # --window-fg-color
+text_strong = "#FFFFFF"
+text_weak = "#9C9C9E"     # white at --dim-opacity, 55%
+accent = "#3584E4"        # --accent-bg-color, blue
+accent_text = "#FFFFFF"   # --accent-fg-color
+link = "#81D0FF"          # --accent-color
+warning = "#FFC252"       # --warning-color
+error = "#FF938C"         # --error-color
+
+[dark.controls]
+background = "#38383C"    # a button: white at 10%
+hover = "#434347"         # at 15%
+pressed = "#646467"       # at 30%
+text = "#FFFFFF"
+text_hover = "#FFFFFF"
+border = "#00000000"
+
+[dark.window]
+title_bar = "#2E2E32"     # --headerbar-bg-color
+title_text = "#FFFFFF"    # --headerbar-fg-color
+border = "#434347"
+corner_radius = 15
+
+[dark.window.controls]
+icon = "#FFFFFF"
+icon_hover = "#FFFFFF"
+hover = "#434347"
+pressed = "#535356"
+close_hover = "#434347"
+close_icon_hover = "#FFFFFF"

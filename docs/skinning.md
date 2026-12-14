@@ -18,6 +18,7 @@ The format began as UnAmp's skins (UnAmp ADR-0024) and moved here in
 | Skin | Where | What |
 |---|---|---|
 | **Default** | Built in, no file | Stock egui, following the desktop's light/dark setting |
+| **Adwaita** | Patina's [`skins/adwaita.toml`](../skins/adwaita.toml), in every app | GNOME's libadwaita colours, light or dark as the desktop's style is, to sit beside GTK 4 apps |
 | **Dark Orange** | Patina's [`skins/dark-orange.toml`](../skins/dark-orange.toml), in every app | Yaru-style dark greys and Ubuntu orange, the look Photograph was built in |
 | **Calendar** | Patina's [`skins/calendar.toml`](../skins/calendar.toml), in every app | A deep red title bar (freebsd.org's red) over warm off-white paper; Calendar starts in it |
 | **Everforest Dark** | Patina's [`skins/everforest-dark.toml`](../skins/everforest-dark.toml), in every app | The Everforest palette: soft green-tinted dark greys, a muted green accent |
@@ -65,7 +66,7 @@ example.
 | `format` | integer, **required** | Skin format version: `1`. A file without it is UnAmp's old skin format and is rejected. |
 | `name` | string, **required** | Name in the app's skin menu. Matching a built-in's name replaces it. |
 | `author` | string | Shown in the skin menu. |
-| `base` | `"dark"` or `"light"` | The egui theme (light or dark) the skin starts from. A skin fixes it; only Default follows the desktop. |
+| `base` | `"dark"` or `"light"` | The egui theme (light or dark) the skin starts from. A skin fixes it, unless it has a `[dark]` section; Default follows the desktop. |
 | `corner_radius` | integer (px) | Rounding of panels, menus and controls. `0` is square. Also the main window's corners, unless `[window] corner_radius` is set. |
 | `shadows` | bool | `false` removes window and popup shadows. |
 
@@ -137,6 +138,15 @@ and not like the app's buttons. Each falls back to the matching control colour.
 | `pressed` | Background while pressed |
 | `close_hover` | Close's background under the mouse (default red, `#c01c28`) |
 | `close_icon_hover` | Close's symbol under the mouse (default white) |
+
+### `[dark]`: a dark face, so the skin follows the desktop
+
+A skin with a `[dark]` section is light or dark as the desktop's style is, as Default is. The
+top-level `[colors]`, `[controls]` and `[window]` are its light face, and `base` is ignored.
+`[dark.colors]`, `[dark.controls]` and `[dark.window]` (with `[dark.window.controls]`) are its
+dark face, with the same keys. Each one given replaces the light face's whole section, so a key
+left out of it is egui's dark default, not the light face's colour; a section left out is the
+light face's. Rounding, shadows and `[bar]` are shared. Adwaita is the example.
 
 ### `[app.<name>]`: an app's own parts
 
