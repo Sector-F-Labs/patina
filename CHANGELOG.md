@@ -112,6 +112,9 @@ is added there in the same commit (ADR-0025).
 - A menu item with a check or a radio and a shortcut (`Entry::item(..).check(..).shortcut(..)`) showed no
   shortcut in the window's menus: its text was left out. It is a flat button lit when on now, with the
   shortcut at its right. Items without a shortcut keep their checkbox or radio. Nothing to change in an app.
+- A `TabStrip` tab showing only its icon was lit, shown or hovered, edge to edge with square corners,
+  so at the end of a rounded bar (the Patina desktop's window list) the corners stuck out past it. It
+  is lit by a rounded square inside the tab now, as a dock's icons are. Nothing to change in an app.
 
 ## 0.1.19 — 2026-11-14
 

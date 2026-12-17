@@ -619,7 +619,16 @@ fn tab(
         ui.rect_contains_pointer(rect)
             .then(|| ui.visuals().widgets.hovered.weak_bg_fill)
     }) {
-        painter.rect_filled(rect, 0.0, fill);
+        if text.is_empty() && mark.is_some() {
+            // An icon alone is lit by a rounded square inside the tab, as a
+            // dock's: lit edge to edge, the end tab's corners stuck out past
+            // a rounded bar it sat in.
+            let side = (rect.width().min(rect.height()) - 6.0).max(0.0);
+            let square = Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
+            painter.rect_filled(square, (side * 0.22).max(6.0), fill);
+        } else {
+            painter.rect_filled(rect, 0.0, fill);
+        }
     }
     let room = if closable && width > 4.0 * CLOSE {
         width - 2.0 * CLOSE - 8.0
