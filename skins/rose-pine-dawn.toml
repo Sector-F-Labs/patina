@@ -1,0 +1,53 @@
+# Rosé Pine Dawn: the light variant of Rosé Pine. Warm parchment greys with
+# muted pine, iris and rose accents. Built into Patina, so every Patina app
+# offers it. See docs/skinning.md for the format.
+
+format = 1
+name = "Rosé Pine Dawn"
+author = "Patina"
+base = "light"
+corner_radius = 6
+shadows = true
+
+[colors]
+background = "#FAF4ED"    # base - main background
+surface = "#FFFAF3"       # surface - panels, text fields, lists
+surface_alt = "#F2E9E1"   # overlay - alternate rows, hovered items
+border = "#DFDAD9"        # highlight med - outlines, dividers
+text = "#464261"          # text - primary text
+text_strong = "#26233A"   # Rosé Pine's text - headings, emphasized text
+text_weak = "#9893A5"     # muted - muted text, placeholders
+accent = "#286983"        # pine - selection, slider fill, active toggles
+accent_text = "#FAF4ED"   # base on pine
+link = "#907AA9"          # iris - links, current item
+warning = "#EA9D34"       # gold - warnings
+error = "#B4637A"         # love - errors
+
+[controls]
+background = "#F2E9E1"    # overlay
+hover = "#DFDAD9"         # highlight med
+pressed = "#CECACD"       # highlight high
+text = "#464261"          # text
+text_hover = "#26233A"
+
+[window]
+title_bar = "#F2E9E1"     # overlay
+title_text = "#464261"    # text
+border = "#DFDAD9"        # highlight med
+corner_radius = 15
+
+[window.controls]
+icon = "#797593"          # subtle
+icon_hover = "#464261"    # text
+hover = "#DFDAD9"         # highlight med
+pressed = "#CECACD"       # highlight high
+close_hover = "#B4637A"   # love
+close_icon_hover = "#FAF4ED"  # base
+
+# UnAmp's own parts; other apps skip this section.
+[app.unamp]
+display = "#FFFAF3"       # surface
+time = "#286983"          # pine
+title = "#464261"         # text
+spectrum = ["#56949F", "#EA9D34", "#B4637A"]   # foam → gold → love, bottom to top
+spectrum_peak = "#907AA9" # iris

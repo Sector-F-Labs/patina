@@ -1,0 +1,53 @@
+# Catppuccin Mocha: the darkest Catppuccin flavour. Soft blue-violet darks
+# with pastel mauve, blue and peach accents. Built into Patina, so every
+# Patina app offers it. See docs/skinning.md for the format.
+
+format = 1
+name = "Catppuccin Mocha"
+author = "Patina"
+base = "dark"
+corner_radius = 6
+shadows = true
+
+[colors]
+background = "#1E1E2E"    # base - main background
+surface = "#181825"       # mantle - panels, text fields, lists
+surface_alt = "#313244"   # surface0 - alternate rows, hovered items
+border = "#45475A"        # surface1 - outlines, dividers
+text = "#CDD6F4"          # text - primary text
+text_strong = "#F5E0DC"   # rosewater - headings, emphasized text
+text_weak = "#7F849C"     # overlay1 - muted text, placeholders
+accent = "#CBA6F7"        # mauve - selection, slider fill, active toggles
+accent_text = "#1E1E2E"   # base on mauve
+link = "#89B4FA"          # blue - links, current item
+warning = "#FAB387"       # peach - warnings
+error = "#F38BA8"         # red - errors
+
+[controls]
+background = "#313244"    # surface0
+hover = "#45475A"         # surface1
+pressed = "#585B70"       # surface2
+text = "#CDD6F4"          # text
+text_hover = "#F5E0DC"    # rosewater
+
+[window]
+title_bar = "#181825"     # mantle
+title_text = "#CDD6F4"    # text
+border = "#313244"        # surface0
+corner_radius = 15
+
+[window.controls]
+icon = "#7F849C"          # overlay1
+icon_hover = "#CDD6F4"    # text
+hover = "#45475A"         # surface1
+pressed = "#585B70"       # surface2
+close_hover = "#F38BA8"   # red
+close_icon_hover = "#1E1E2E"  # base
+
+# UnAmp's own parts; other apps skip this section.
+[app.unamp]
+display = "#181825"       # mantle
+time = "#CBA6F7"          # mauve
+title = "#CDD6F4"         # text
+spectrum = ["#A6E3A1", "#F9E2AF", "#FAB387"]   # green → yellow → peach, bottom to top
+spectrum_peak = "#F5E0DC" # rosewater

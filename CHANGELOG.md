@@ -23,9 +23,14 @@ is added there in the same commit (ADR-0025).
   BAR a few windows exhaust the driver's 256 MiB BAR1 and can hang the GPU.
 - `TabStrip::noun` and `new_hint` take text the app has translated (`fl!`); the defaults, "Tab"
   and "New Tab (Ctrl+T)", are now in the desktop's language.
+- The Calendar and Notebook skins are gone. An app that defaults to either, or a config that names
+  it, gets `Default` unless the file is in the app's own skins folder; Rosé Pine Dawn and
+  Catppuccin Mocha take their place.
 
 ### Added
 
+- Rosé Pine Dawn and Catppuccin Mocha skins, built in, with Everforest Dark's corners (6 px, and
+  15 px for the window).
 - `TabStrip::busy(&[bool])`: those tabs show a spinner in place of their icon (before the title, in
   any label), as a window list does for an app that's starting. Nothing to change in an app.
 - `frame::wgpu`: eframe's wgpu settings with the device asking for small memory blocks

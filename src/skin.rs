@@ -32,12 +32,18 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         include_str!("../skins/dark-orange.toml"),
     ),
     ("adwaita.toml", include_str!("../skins/adwaita.toml")),
-    ("calendar.toml", include_str!("../skins/calendar.toml")),
+    (
+        "catppuccin-mocha.toml",
+        include_str!("../skins/catppuccin-mocha.toml"),
+    ),
     (
         "everforest-dark.toml",
         include_str!("../skins/everforest-dark.toml"),
     ),
-    ("notebook.toml", include_str!("../skins/notebook.toml")),
+    (
+        "rose-pine-dawn.toml",
+        include_str!("../skins/rose-pine-dawn.toml"),
+    ),
     (
         "steam-classic.toml",
         include_str!("../skins/steam-classic.toml"),
@@ -641,9 +647,9 @@ mod tests {
             [
                 "Dark Orange",
                 "Adwaita",
-                "Calendar",
+                "Catppuccin Mocha",
                 "Everforest Dark",
-                "Notebook",
+                "Rosé Pine Dawn",
                 "Steam Classic"
             ]
         );
@@ -688,10 +694,10 @@ mod tests {
             [
                 "Default",
                 "Adwaita",
-                "Calendar",
+                "Catppuccin Mocha",
                 "Dark Orange",
                 "Everforest Dark",
-                "Notebook",
+                "Rosé Pine Dawn",
                 "Steam Classic"
             ]
         );

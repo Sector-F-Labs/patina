@@ -20,9 +20,9 @@ The format began as UnAmp's skins (UnAmp ADR-0024) and moved here in
 | **Default** | Built in, no file | Stock egui, following the desktop's light/dark setting |
 | **Adwaita** | Patina's [`skins/adwaita.toml`](../skins/adwaita.toml), in every app | GNOME's libadwaita colours, light or dark as the desktop's style is, to sit beside GTK 4 apps |
 | **Dark Orange** | Patina's [`skins/dark-orange.toml`](../skins/dark-orange.toml), in every app | Yaru-style dark greys and Ubuntu orange, the look Photograph was built in |
-| **Calendar** | Patina's [`skins/calendar.toml`](../skins/calendar.toml), in every app | A deep red title bar (freebsd.org's red) over warm off-white paper; Calendar starts in it |
+| **Catppuccin Mocha** | Patina's [`skins/catppuccin-mocha.toml`](../skins/catppuccin-mocha.toml), in every app | Catppuccin's darkest flavour: blue-violet darks, a pastel mauve accent |
 | **Everforest Dark** | Patina's [`skins/everforest-dark.toml`](../skins/everforest-dark.toml), in every app | The Everforest palette: soft green-tinted dark greys, a muted green accent |
-| **Notebook** | Patina's [`skins/notebook.toml`](../skins/notebook.toml), in every app | A leather-brown title bar over cream paper; Notebook starts in it |
+| **Rosé Pine Dawn** | Patina's [`skins/rose-pine-dawn.toml`](../skins/rose-pine-dawn.toml), in every app | Rosé Pine's light variant: warm parchment, a pine-blue accent |
 | **Steam Classic** | Patina's [`skins/steam-classic.toml`](../skins/steam-classic.toml), in every app | The olive-green VGUI look of the 2003–2008 Steam client, square corners; its comments document the format |
 | An app's built-ins | Compiled into that app | Anything only that app should offer |
 | Yours | The app's own folder, `~/.config/<app>/skins/*.toml` (`~/.config/notebook/skins`, say) | Anything; copy a file into another app's folder to use it there too |
@@ -116,8 +116,8 @@ Every Patina app draws its own title bar and window edge (`patina::frame`).
 | `corner_radius` | The window's corners, in px. Defaults to the top-level `corner_radius`, else 15. Square while maximised. |
 
 When `title_bar` differs from `colors.background`, the bar's own menus and buttons are drawn in
-`title_text`, with `[window.controls]` hover and pressed fills, so they read on the bar's colour
-(as in Calendar and Notebook). Their menus open in the skin's normal colours.
+`title_text`, with `[window.controls]` hover and pressed fills, so they read on the bar's colour.
+Their menus open in the skin's normal colours.
 
 ### `[bar]`: the desktop bar
 
