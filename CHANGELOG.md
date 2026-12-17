@@ -18,11 +18,16 @@ is added there in the same commit (ADR-0025).
   `[fluent]`), put the messages in `i18n/en-GB/<package>.ftl` (the package's name, `_` for `-`),
   call `patina::i18n!();` at the crate root, and replace each literal with `patina::fl!("id")`.
   The skill's templates do all of this.
+- Pass `wgpu_options: patina::frame::wgpu()` in the app's `eframe::NativeOptions` (ADR-0040).
+  Without it a window takes wgpu's 64 MiB memory blocks, and on an NVIDIA card without Resizable
+  BAR a few windows exhaust the driver's 256 MiB BAR1 and can hang the GPU.
 - `TabStrip::noun` and `new_hint` take text the app has translated (`fl!`); the defaults, "Tab"
   and "New Tab (Ctrl+T)", are now in the desktop's language.
 
 ### Added
 
+- `frame::wgpu`: eframe's wgpu settings with the device asking for small memory blocks
+  (ADR-0040).
 - An Adwaita skin, built in: libadwaita's colours, light or dark as the desktop's style is
   (ADR-0039).
 - A skin's `[dark]` section, with `colors`, `controls` and `window`, gives it a dark face: such a

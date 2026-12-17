@@ -120,6 +120,30 @@ impl FrameStyle {
     }
 }
 
+/// eframe's wgpu settings for a Patina app: the device asks for small
+/// memory blocks (`MemoryHints::MemoryUsage`). wgpu's default
+/// (`Performance`) takes CPU-writable memory 64 MiB at a time, and on an
+/// NVIDIA card without Resizable BAR that memory comes from BAR1, which is
+/// 256 MiB for the whole machine: four windows filled it, and the driver
+/// then fails its mappings and can hang the GPU (ADR-0040). A window's
+/// buffers are small, so the smaller blocks cost nothing here.
+///
+/// ```no_run
+/// let options = eframe::NativeOptions { wgpu_options: patina::frame::wgpu(), ..Default::default() };
+/// ```
+pub fn wgpu() -> egui_wgpu::WgpuConfiguration {
+    use egui_wgpu::{WgpuSetup, wgpu};
+    let mut config = egui_wgpu::WgpuConfiguration::default();
+    if let WgpuSetup::CreateNew(new) = &mut config.wgpu_setup {
+        let device = new.device_descriptor.clone();
+        new.device_descriptor = std::sync::Arc::new(move |adapter| wgpu::DeviceDescriptor {
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
+            ..device(adapter)
+        });
+    }
+    config
+}
+
 /// Sets up the window for the app's own frame: no system decorations, and
 /// transparent so the rounded corners show the desktop. With `custom` off
 /// the desktop draws the frame as usual.

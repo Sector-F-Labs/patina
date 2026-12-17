@@ -2817,6 +2817,7 @@ dependencies = [
  "dirs",
  "eframe",
  "egui",
+ "egui-wgpu",
  "egui_extras",
  "fontdb 0.24.0",
  "i18n-embed",

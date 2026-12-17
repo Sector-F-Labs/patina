@@ -29,6 +29,7 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([600.0, 400.0]),
             true,
         ),
+        wgpu_options: frame::wgpu(),
         ..Default::default()
     };
     eframe::run_native(

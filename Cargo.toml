@@ -31,6 +31,8 @@ fallback = ["dep:fontdb", "dep:ttf-parser"]
 
 [dependencies]
 egui = "0.35"
+# frame::wgpu, the device settings eframe gets (ADR-0040); its wgpu is eframe's.
+egui-wgpu = { version = "0.35", default-features = false }
 # Wording in Fluent files, checked at compile time and embedded (patina::i18n, ADR-0037).
 i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
 i18n-embed-fl = "0.10"

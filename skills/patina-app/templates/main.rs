@@ -16,6 +16,8 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([560.0, 360.0]),
             custom_frame,
         ),
+        // Small GPU memory blocks (Patina's ADR-0040).
+        wgpu_options: patina::frame::wgpu(),
         ..Default::default()
     };
     eframe::run_native("APP_BIN", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))))
