@@ -70,6 +70,8 @@ const ICON_TAB: f32 = 44.0;
 enum Mark {
     Icon(egui::TextureId),
     Letter(char),
+    /// A spinner, for a tab whose app is starting.
+    Busy,
 }
 
 /// The tabs, each named by its title, then `+` for a new one. They share
@@ -97,6 +99,7 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     own_tooltip: Option<&'a mut OwnTooltip<'a>>,
     moved: Option<&'a mut Moved<'a>>,
     launchers: &'a [bool],
+    busy: &'a [bool],
     groups: &'a [usize],
     separator: bool,
 }
@@ -129,6 +132,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             own_tooltip: None,
             moved: None,
             launchers: &[],
+            busy: &[],
             groups: &[],
             separator: true,
         }
@@ -165,6 +169,14 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         self.launchers.get(i).copied().unwrap_or(false)
     }
 
+    /// Which tabs are busy, by index: each shows a spinner in place of its
+    /// icon, before its title if it shows one, as a window list does for an
+    /// app that's starting. Past the end of `busy`, none is.
+    pub fn busy(mut self, busy: &'a [bool]) -> Self {
+        self.busy = busy;
+        self
+    }
+
     /// The tabs can be dragged along the strip to put them in another
     /// order (ADR-0021): a line marks where a dragged tab would go, and on
     /// the drop this is called with the tab and its new index, as
@@ -193,7 +205,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                     .map_or('?', |c| c.to_uppercase().next().unwrap_or(c)),
             ),
         };
+        let busy = self.busy.get(i).copied().unwrap_or(false);
+        let mark = || if busy { Mark::Busy } else { mark() };
         match label {
+            TabLabel::Title if busy => (Some(Mark::Busy), true),
             TabLabel::Title => (None, true),
             TabLabel::Icon => (Some(mark()), false),
             TabLabel::IconAndTitle => (Some(mark()), true),
@@ -665,6 +680,7 @@ fn tab(
                 let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
                 painter.image(texture, at, uv, tint);
             }
+            Mark::Busy => egui::Spinner::new().size(ICON).color(ink).paint_at(ui, at),
             Mark::Letter(letter) => {
                 painter.rect_filled(
                     at,
@@ -1031,6 +1047,40 @@ mod tests {
                 .show(ui);
         });
         action
+    }
+
+    #[test]
+    fn a_busy_tab_spins_in_place_of_its_icon() {
+        // Whether the second tab's icon was drawn, with it busy or not.
+        fn icon_drawn(label: TabLabel, busy: bool) -> bool {
+            let ctx = egui::Context::default();
+            let screen = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+            let icon = egui::TextureId::User(7);
+            let output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    let style = FrameStyle::from_visuals(ui.visuals());
+                    let icons = [None, Some(icon)];
+                    TabStrip::new(&TITLES, 1, &style)
+                        .icons(&icons)
+                        .label(label)
+                        .busy(&[false, busy])
+                        .new_tab(false)
+                        .show(ui);
+                },
+            );
+            output.shapes.iter().any(|c| match &c.shape {
+                egui::Shape::Mesh(m) => m.texture_id == icon,
+                _ => false,
+            })
+        }
+        for label in [TabLabel::Icon, TabLabel::IconAndTitle] {
+            assert!(icon_drawn(label, false), "{label:?}");
+            assert!(!icon_drawn(label, true), "{label:?}: a spinner instead");
+        }
     }
 
     #[test]

@@ -26,6 +26,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `TabStrip::busy(&[bool])`: those tabs show a spinner in place of their icon (before the title, in
+  any label), as a window list does for an app that's starting. Nothing to change in an app.
 - `frame::wgpu`: eframe's wgpu settings with the device asking for small memory blocks
   (ADR-0040).
 - An Adwaita skin, built in: libadwaita's colours, light or dark as the desktop's style is
