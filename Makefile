@@ -8,11 +8,11 @@ help: ## Show this help
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  \033[1m%-14s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 gallery: ## Show every component in the gallery example
-	cargo run --features markdown --example gallery
+	cargo run --features markdown,webview --example gallery
 
 dev: ## Run the gallery with live reload (requires cargo-watch)
 	@command -v cargo-watch >/dev/null 2>&1 || { echo "cargo-watch is required: cargo install cargo-watch"; exit 1; }
-	cargo watch -x "run --features markdown --example gallery"
+	cargo watch -x "run --features markdown,webview --example gallery"
 
 build: ## Build the library and the gallery
 	cargo build --all-targets

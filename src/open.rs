@@ -20,6 +20,14 @@ pub fn path(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Opens `url` in the user's default browser, which is what a link in a web view that leaves
+/// the page's site should do.
+pub fn url(url: &str) -> io::Result<()> {
+    let mut child = opener().arg(url).spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
+}
+
 fn opener() -> Command {
     if cfg!(target_os = "macos") {
         Command::new("open")

@@ -22,6 +22,8 @@
 //!   drawn from the system's fonts.
 //! - [`markdown`] (feature `markdown`): markdown shown and edited as Notebook
 //!   does, read-only for documentation; source files highlighted.
+//! - [`webview`] (feature `webview`): a web page in a window, Chromium's engine drawn into
+//!   a texture, with the mouse and keyboard forwarded to it.
 
 pub mod appearance;
 pub mod dialog;
@@ -42,6 +44,8 @@ pub mod open;
 pub mod skin;
 pub mod tabs;
 pub mod tree;
+#[cfg(feature = "webview")]
+pub mod webview;
 
 /// The egui Patina is built on, so apps use the same version.
 pub use egui;

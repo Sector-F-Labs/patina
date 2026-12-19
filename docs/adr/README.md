@@ -75,6 +75,7 @@ mechanics of adding one. Patina apps should keep ADRs the same way
 | [0031](0031-colour-emoji-from-teleprinter.md) | Colour emoji are Patina's: the Teleprinter code, bundled and shared | Accepted |
 | [0032](0032-dialog-buttons-are-the-title-bar-s-size.md) | Dialog buttons are the title bar's size: `patina::dialog` | Accepted |
 | [0040](0040-apps-ask-wgpu-for-small-memory-blocks.md) | Apps ask wgpu for small memory blocks: `frame::wgpu` | Accepted |
+| [0041](0041-a-web-page-is-a-widget-chromium-drawn-into-a-texture.md) | A web page is a widget: Chromium's engine (CEF) drawn into a texture, `patina::webview` | Accepted |
 | [0039](0039-a-skin-can-follow-the-desktop-s-style.md) | A skin can follow the desktop's style with a `[dark]` face; Adwaita is built in with one | Accepted |
 | [0038](0038-characters-the-app-s-fonts-lack-come-from-the-system-s.md) | Characters the app's fonts lack come from the system's fonts: `patina::fallback` | Proposed |
 | [0037](0037-wording-lives-in-fluent-files.md) | Wording lives in Fluent files, checked at compile time: `patina::i18n!`, `patina::fl!` | Accepted |

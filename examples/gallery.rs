@@ -20,6 +20,9 @@ use patina::tabs::{self, TabAction, TabStrip};
 use patina::tree::FolderTree;
 
 fn main() -> eframe::Result {
+    // CEF runs its helper processes as this binary (`--features webview`).
+    #[cfg(feature = "webview")]
+    patina::webview::init();
     let options = eframe::NativeOptions {
         viewport: frame::viewport(
             egui::ViewportBuilder::default()
@@ -94,6 +97,9 @@ struct Gallery {
     /// The Markdown section: a read-only document (`--features markdown`).
     #[cfg(feature = "markdown")]
     markdown: patina::markdown::Editor,
+    /// The Web view section: a page in a fixed-height box (`--features webview`).
+    #[cfg(feature = "webview")]
+    web: Option<patina::webview::WebView>,
     /// Where to save a screenshot, and whether one has been asked for.
     screenshot: Option<(PathBuf, bool)>,
 }
@@ -124,6 +130,12 @@ impl Gallery {
             editor.set_read_only(true);
             editor
         };
+        #[cfg(feature = "webview")]
+        let web = {
+            let profile = std::env::temp_dir().join("patina-gallery-webview");
+            let config = patina::webview::Config::new("https://example.com", profile);
+            patina::webview::WebView::new(&cc.egui_ctx, config).ok()
+        };
         let gallery = Self {
             custom_frame: true,
             zoom: 100,
@@ -145,6 +157,8 @@ impl Gallery {
             choice: 0,
             #[cfg(feature = "markdown")]
             markdown,
+            #[cfg(feature = "webview")]
+            web,
             screenshot: std::env::var_os("PATINA_SCREENSHOT").map(|p| (PathBuf::from(p), false)),
         };
         gallery.apply_skin(&cc.egui_ctx);
@@ -486,6 +500,29 @@ impl Gallery {
             self.markdown.show(ui);
             if let Some(url) = self.markdown.take_link() {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            }
+        }
+        #[cfg(feature = "webview")]
+        {
+            ui.add_space(16.0);
+            ui.heading("Web view");
+            ui.label(
+                "patina::webview is a web page in the window: Chromium's engine drawn into a \
+                 texture, with the mouse and keyboard forwarded. Links to other sites open in \
+                 the browser.",
+            );
+            ui.add_space(8.0);
+            match &mut self.web {
+                Some(web) => {
+                    let size = egui::vec2(ui.available_width(), 360.0);
+                    ui.allocate_ui(size, |ui| {
+                        ui.set_min_size(size);
+                        web.ui(ui);
+                    });
+                }
+                None => {
+                    ui.label("The web view didn't start: libcef.so isn't beside the binary.");
+                }
             }
         }
     }

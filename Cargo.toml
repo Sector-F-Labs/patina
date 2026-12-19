@@ -28,6 +28,9 @@ highlight = ["dep:syntect", "dep:two-face"]
 emoji = ["dep:ttf-parser", "dep:image"]
 # Characters the app's fonts lack, from the system's fonts (patina::fallback, ADR-0038).
 fallback = ["dep:fontdb", "dep:ttf-parser"]
+# A web page as a widget (patina::webview, ADR-0041): Chromium's engine, CEF, drawn offscreen into
+# a texture. Building it downloads CEF (hundreds of MB) and an app that uses it ships libcef.so.
+webview = ["dep:cef"]
 
 [dependencies]
 egui = "0.35"
@@ -45,6 +48,7 @@ two-face = { version = "0.4", default-features = false, features = ["syntect-fan
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"], optional = true }
 ttf-parser = { version = "0.25.1", optional = true }
 fontdb = { version = "0.24", optional = true }
+cef = { version = "158", optional = true }
 dirs = "7"
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
