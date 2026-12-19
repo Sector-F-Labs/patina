@@ -428,9 +428,9 @@ impl WebView {
             }
             let image = egui::ColorImage::from_rgba_premultiplied([w, h], &bgra);
             match &mut self.texture {
-                Some(t) => t.set(image, egui::TextureOptions::LINEAR),
+                Some(t) => t.set(image, egui::TextureOptions::NEAREST),
                 None => {
-                    self.texture = Some(ctx.load_texture("patina-webview", image, egui::TextureOptions::LINEAR))
+                    self.texture = Some(ctx.load_texture("patina-webview", image, egui::TextureOptions::NEAREST))
                 }
             }
         }
@@ -451,9 +451,16 @@ impl WebView {
         // The window's colour until the page's first frame: a view is never a hole in the window.
         ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
         if let Some(t) = &self.texture {
-            ui.painter().image(
+            // One texel to one screen pixel: CEF paints at the window's scale, and at a
+            // fractional one, stretching the texture over the rect (which isn't a whole number
+            // of pixels) blurs the page. So it is drawn at its own size, from a pixel boundary.
+            let [w, h] = t.size();
+            let snap = |v: f32| (v * scale).round() / scale;
+            let min = egui::pos2(snap(rect.min.x), snap(rect.min.y));
+            let at = egui::Rect::from_min_size(min, egui::vec2(w as f32, h as f32) / scale);
+            ui.painter().with_clip_rect(rect).image(
                 t.id(),
-                rect,
+                at,
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                 egui::Color32::WHITE,
             );
