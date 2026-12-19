@@ -84,7 +84,10 @@ fn host_of(uri: &str) -> String {
 
 /// What the CEF callbacks, which run on the main thread, share with the widget.
 struct Shared {
-    /// The view's size in points, and the scale: what CEF is told it is.
+    /// The view's size in points, and the window's scale. CEF's offscreen views painted at
+    /// scale 1 whatever `screen_info` said (a 1100x709 buffer at 1.5 and at 2), so CEF is
+    /// given the view in physical pixels at scale 1 and the page is zoomed by the scale:
+    /// the buffer is the window's pixels, and the page lays out in points.
     size: (i32, i32),
     scale: f32,
     /// The newest frame, BGRA, until the widget takes it.
@@ -126,9 +129,10 @@ wrap_render_handler! {
     impl RenderHandler {
         fn view_rect(&self, _b: Option<&mut Browser>, rect: Option<&mut Rect>) {
             if let Some(r) = rect {
+                // In physical pixels, at scale 1 (see `Shared::scale`).
                 with(|s| {
-                    r.width = s.size.0.max(1);
-                    r.height = s.size.1.max(1);
+                    r.width = ((s.size.0 as f32 * s.scale).round() as i32).max(1);
+                    r.height = ((s.size.1 as f32 * s.scale).round() as i32).max(1);
                 });
             }
         }
@@ -140,9 +144,14 @@ wrap_render_handler! {
         ) -> ::std::os::raw::c_int {
             match info {
                 Some(i) => {
-                    let (w, h, scale) = with(|s| (s.size.0.max(1), s.size.1.max(1), s.scale));
+                    let (w, h) = with(|s| {
+                        (
+                            ((s.size.0 as f32 * s.scale).round() as i32).max(1),
+                            ((s.size.1 as f32 * s.scale).round() as i32).max(1),
+                        )
+                    });
                     let rect = Rect { x: 0, y: 0, width: w, height: h };
-                    i.device_scale_factor = scale;
+                    i.device_scale_factor = 1.0;
                     i.depth = 24;
                     i.depth_per_component = 8;
                     i.rect = rect.clone();
@@ -477,6 +486,11 @@ impl WebView {
             host.notify_screen_info_changed();
             host.was_resized();
         }
+        // CEF forgets a zoom when the origin changes, so it is checked every frame.
+        let zoom = (scale as f64).ln() / 1.2f64.ln();
+        if (host.zoom_level() - zoom).abs() > 0.001 {
+            host.set_zoom_level(zoom);
+        }
         if std::mem::take(&mut self.focus) || response.clicked() || response.drag_started() {
             response.request_focus();
         }
@@ -502,8 +516,8 @@ impl WebView {
         }
         let mods = ctx.input(|i| i.modifiers);
         let at = |p: egui::Pos2, m: &egui::Modifiers| MouseEvent {
-            x: (p.x - rect.min.x) as i32,
-            y: (p.y - rect.min.y) as i32,
+            x: ((p.x - rect.min.x) * scale) as i32,
+            y: ((p.y - rect.min.y) * scale) as i32,
             modifiers: flags(m),
         };
         let events = ctx.input(|i| i.events.clone());
