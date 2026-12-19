@@ -372,7 +372,10 @@ impl WebView {
     /// has painted its first frame.
     pub fn new(ctx: &egui::Context, config: Config) -> Result<Self, String> {
         let _ = WAKE.set(ctx.clone());
-        with(|s| s.site = host_of(&config.url));
+        with(|s| {
+            s.site = host_of(&config.url);
+            s.scale = ctx.pixels_per_point();
+        });
         let _ = std::fs::create_dir_all(&config.profile);
         let args = cef::args::Args::new();
         let focus = config.focus;
@@ -445,6 +448,8 @@ impl WebView {
                 s.scale = scale;
             });
             if let Some(host) = browser().and_then(|b| b.host()) {
+                // The scale is the screen's, and CEF only asks for it again when told.
+                host.notify_screen_info_changed();
                 host.was_resized();
             }
         }
