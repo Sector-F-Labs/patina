@@ -26,6 +26,8 @@ is added there in the same commit (ADR-0025).
 - The Calendar and Notebook skins are gone. An app that defaults to either, or a config that names
   it, gets `Default` unless the file is in the app's own skins folder; Rosé Pine Dawn and
   Catppuccin Mocha take their place.
+- A web view that fills the bottom of a window with rounded corners paints square over them. Call
+  `WebView::round(CornerRadius { sw: radius, se: radius, ..Default::default() })` before `ui`.
 
 ### Changed
 

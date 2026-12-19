@@ -457,6 +457,9 @@ pub struct WebView {
     click: (Instant, egui::Pos2, i32),
     /// The press in progress was on something drawn over the page, and isn't the page's.
     swallowed: bool,
+    /// The corners of the page's rectangle that are the window's, so the page doesn't paint
+    /// over a rounded corner. Square until [`WebView::round`] says.
+    corners: egui::CornerRadius,
     // Kept alive: CEF holds the pointer to it.
     _host: App,
 }
@@ -497,6 +500,7 @@ impl WebView {
             focus,
             click: (Instant::now(), egui::Pos2::ZERO, 0),
             swallowed: false,
+            corners: egui::CornerRadius::ZERO,
             _host: host,
         })
     }
@@ -517,6 +521,12 @@ impl WebView {
         let Some(frame) = browser().and_then(|b| b.main_frame()) else { return false };
         frame.load_url(Some(&CefString::from(url)));
         true
+    }
+
+    /// Rounds the page's corners by `corners`, for a view that fills the bottom of a window
+    /// with rounded corners: the page is drawn inside them, not square over them.
+    pub fn round(&mut self, corners: egui::CornerRadius) {
+        self.corners = corners;
     }
 
     /// Runs CEF, draws the page into the space left and forwards the input in it.
@@ -547,13 +557,14 @@ impl WebView {
             });
         }
         // The window's colour until the page's first frame: a view is never a hole in the window.
-        ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
+        ui.painter().rect_filled(rect, self.corners, ui.visuals().panel_fill);
         if let Some(t) = &self.texture {
-            ui.painter().image(
-                t.id(),
-                rect,
-                egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                egui::Color32::WHITE,
+            // A textured rectangle, which epaint rounds as it does a fill; an image is square.
+            ui.painter().add(
+                egui::epaint::RectShape::filled(rect, self.corners, egui::Color32::WHITE).with_texture(
+                    t.id(),
+                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                ),
             );
         }
         let Some(host) = browser().and_then(|b| b.host()) else {
