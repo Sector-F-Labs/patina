@@ -13,8 +13,9 @@
 //! assets_dir = "i18n"
 //! ```
 //!
-//! `patina::i18n!()` at the crate root embeds the files and picks the language from the desktop's
-//! locale (`LC_ALL`, `LC_MESSAGES`, `LANG`), and `patina::fl!` looks a message up:
+//! `patina::i18n!()` at the crate root embeds the files and picks the language: the one chosen in
+//! Settings (`language` in `~/.config/patina/config.toml`), else the desktop's locale
+//! (`LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, `LANG`). It's read when an app starts. And `patina::fl!` looks a message up:
 //!
 //! ```ignore
 //! patina::i18n!();
@@ -42,15 +43,37 @@ pub use rust_embed::{self, RustEmbed};
 /// The language the wording is written in, and what's shown when a translation lacks a message.
 const SOURCE: &str = "en-GB";
 
-/// A loader for the package `package`, with the languages the desktop asks for that `assets`
-/// has, and English under them. Its file is the package's name with `_` for `-`, as `fl!`
+/// The languages Patina and the apps are translated into, each with its name in itself: what
+/// Settings offers. A folder `i18n/<code>/` in each app is a translation.
+pub const LANGUAGES: [(&str, &str); 2] = [("en-GB", "English (UK)"), ("sv", "Svenska")];
+
+/// Where the language chosen in Settings is kept: `language = "sv"` in
+/// `~/.config/patina/config.toml`, beside the skin.
+pub fn config_path() -> Option<std::path::PathBuf> {
+    dirs::config_dir().map(|d| d.join("patina").join("config.toml"))
+}
+
+/// The language chosen in Settings, if one was: it comes before the desktop's own (`LANGUAGE`,
+/// `LC_ALL`, `LANG`), which is what applies when none was chosen.
+pub fn chosen_language() -> Option<String> {
+    let text = std::fs::read_to_string(config_path()?).ok()?;
+    let table: toml::Table = text.parse().ok()?;
+    let code = table.get("language")?.as_str()?.trim();
+    (!code.is_empty()).then(|| code.to_string())
+}
+
+/// A loader for the package `package`, with the language chosen in Settings, else the ones the
+/// desktop asks for, that `assets` has, and English under them. Its file is the package's name with `_` for `-`, as `fl!`
 /// looks for it.
 #[doc(hidden)]
 pub fn loader(package: &str, assets: &dyn i18n_embed::I18nAssets) -> FluentLanguageLoader {
     let domain = package.replace('-', "_");
     let domain = domain.as_str();
     let loader = FluentLanguageLoader::new(domain, SOURCE.parse().expect("en-GB is a language"));
-    let requested = i18n_embed::DesktopLanguageRequester::requested_languages();
+    let mut requested = i18n_embed::DesktopLanguageRequester::requested_languages();
+    if let Some(chosen) = chosen_language().and_then(|c| c.parse().ok()) {
+        requested.insert(0, chosen);
+    }
     if let Err(e) = i18n_embed::select(&loader, assets, &requested) {
         eprintln!("{domain}: the wording couldn't be loaded: {e}");
     }
@@ -107,5 +130,26 @@ mod tests {
     fn messages_come_from_the_file_without_isolation_marks() {
         assert_eq!(crate::fl!("window-close"), "Close");
         assert_eq!(crate::fl!("tab-new", noun = "Window"), "New Window");
+    }
+
+    #[test]
+    fn swedish_has_every_message_english_has() {
+        let ids = |text: &str| -> Vec<String> {
+            text.lines()
+                .filter_map(|l| l.split_once(" = "))
+                .map(|(id, _)| id.to_string())
+                .filter(|id| !id.starts_with(['#', ' ']))
+                .collect()
+        };
+        let english = ids(include_str!("../i18n/en-GB/patina_ui.ftl"));
+        let swedish = ids(include_str!("../i18n/sv/patina_ui.ftl"));
+        assert_eq!(english, swedish);
+    }
+
+    #[test]
+    fn swedish_is_picked_when_asked_for() {
+        let loader = super::FluentLanguageLoader::new("patina_ui", "en-GB".parse().unwrap());
+        i18n_embed::select(&loader, &super::Wording, &["sv".parse().unwrap()]).unwrap();
+        assert_eq!(loader.get("window-close"), "Stäng");
     }
 }

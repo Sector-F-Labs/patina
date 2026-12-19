@@ -82,6 +82,10 @@ is added there in the same commit (ADR-0025).
   `i18n/` folder and picks the language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`;
   `patina::fl!("id", arg = value)` looks a message up, and fails to compile if the id isn't in
   the English file or its arguments differ. A message a translation lacks is shown in English.
+- Swedish (`i18n/sv/`) for Patina's own wording, and `language = "sv"` in
+  `~/.config/patina/config.toml` to choose a language over the desktop's (Settings > Language
+  writes it): `patina::i18n::LANGUAGES`, `chosen_language` and `config_path`. Apps read it as they
+  start. Nothing to change in an app.
 - Patina's own wording (the window buttons and window menu, tabs, the folder tree, the markdown
   editor's menus, tables, code blocks and images) is in `i18n/en-GB/patina_ui.ftl`, so it can be
   translated. The English is unchanged.
