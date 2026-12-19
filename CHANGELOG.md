@@ -27,6 +27,11 @@ is added there in the same commit (ADR-0025).
   it, gets `Default` unless the file is in the app's own skins folder; Rosé Pine Dawn and
   Catppuccin Mocha take their place.
 
+### Changed
+
+- `WebView::load` returns whether the page was navigated; `false` before CEF has made the page, so
+  an app that loads right after `WebView::new` asks again on a later frame.
+
 ### Added
 
 - `patina::webview` (feature `webview`): a web page as a widget, Chromium's engine drawn into an

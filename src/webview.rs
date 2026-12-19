@@ -432,11 +432,12 @@ impl WebView {
         with(|s| s.closed)
     }
 
-    /// Navigates the page to `url`.
-    pub fn load(&self, url: &str) {
-        if let Some(frame) = browser().and_then(|b| b.main_frame()) {
-            frame.load_url(Some(&CefString::from(url)));
-        }
+    /// Navigates the page to `url`. `false` when CEF hasn't made the page yet (it does so a
+    /// moment after [`WebView::new`]): ask again on a later frame.
+    pub fn load(&self, url: &str) -> bool {
+        let Some(frame) = browser().and_then(|b| b.main_frame()) else { return false };
+        frame.load_url(Some(&CefString::from(url)));
+        true
     }
 
     /// Runs CEF, draws the page into the space left and forwards the input in it.
