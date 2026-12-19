@@ -140,7 +140,13 @@ wrap_render_handler! {
         ) -> ::std::os::raw::c_int {
             match info {
                 Some(i) => {
-                    i.device_scale_factor = with(|s| s.scale);
+                    let (w, h, scale) = with(|s| (s.size.0.max(1), s.size.1.max(1), s.scale));
+                    let rect = Rect { x: 0, y: 0, width: w, height: h };
+                    i.device_scale_factor = scale;
+                    i.depth = 24;
+                    i.depth_per_component = 8;
+                    i.rect = rect.clone();
+                    i.available_rect = rect;
                     1
                 }
                 None => 0,
@@ -362,6 +368,8 @@ wrap_app! {
 pub struct WebView {
     texture: Option<egui::TextureHandle>,
     last: (i32, i32, f32),
+    /// What CEF was last told, as `last`.
+    sent: (i32, i32, f32),
     focus: bool,
     // Kept alive: CEF holds the pointer to it.
     _host: App,
@@ -399,6 +407,7 @@ impl WebView {
         Ok(Self {
             texture: None,
             last: (0, 0, 0.0),
+            sent: (0, 0, 0.0),
             focus,
             _host: host,
         })
@@ -431,9 +440,9 @@ impl WebView {
             }
             let image = egui::ColorImage::from_rgba_premultiplied([w, h], &bgra);
             match &mut self.texture {
-                Some(t) => t.set(image, egui::TextureOptions::NEAREST),
+                Some(t) => t.set(image, egui::TextureOptions::LINEAR),
                 None => {
-                    self.texture = Some(ctx.load_texture("patina-webview", image, egui::TextureOptions::NEAREST))
+                    self.texture = Some(ctx.load_texture("patina-webview", image, egui::TextureOptions::LINEAR))
                 }
             }
         }
@@ -447,25 +456,13 @@ impl WebView {
                 s.size = size;
                 s.scale = scale;
             });
-            if let Some(host) = browser().and_then(|b| b.host()) {
-                // The scale is the screen's, and CEF only asks for it again when told.
-                host.notify_screen_info_changed();
-                host.was_resized();
-            }
         }
         // The window's colour until the page's first frame: a view is never a hole in the window.
         ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
         if let Some(t) = &self.texture {
-            // One texel to one screen pixel: CEF paints at the window's scale, and at a
-            // fractional one, stretching the texture over the rect (which isn't a whole number
-            // of pixels) blurs the page. So it is drawn at its own size, from a pixel boundary.
-            let [w, h] = t.size();
-            let snap = |v: f32| (v * scale).round() / scale;
-            let min = egui::pos2(snap(rect.min.x), snap(rect.min.y));
-            let at = egui::Rect::from_min_size(min, egui::vec2(w as f32, h as f32) / scale);
-            ui.painter().with_clip_rect(rect).image(
+            ui.painter().image(
                 t.id(),
-                at,
+                rect,
                 egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
                 egui::Color32::WHITE,
             );
@@ -473,6 +470,13 @@ impl WebView {
         let Some(host) = browser().and_then(|b| b.host()) else {
             return response;
         };
+        // CEF only learns the size and scale when told, and the browser may not exist until a
+        // few frames in: so the latest are sent once it does, and whenever they change.
+        if self.sent != self.last {
+            self.sent = self.last;
+            host.notify_screen_info_changed();
+            host.was_resized();
+        }
         if std::mem::take(&mut self.focus) || response.clicked() || response.drag_started() {
             response.request_focus();
         }
