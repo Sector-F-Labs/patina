@@ -380,6 +380,8 @@ pub struct WebView {
     /// What CEF was last told, as `last`.
     sent: (i32, i32, f32),
     focus: bool,
+    /// The last press: when, where and how many in a row.
+    click: (Instant, egui::Pos2, i32),
     // Kept alive: CEF holds the pointer to it.
     _host: App,
 }
@@ -418,6 +420,7 @@ impl WebView {
             last: (0, 0, 0.0),
             sent: (0, 0, 0.0),
             focus,
+            click: (Instant::now(), egui::Pos2::ZERO, 0),
             _host: host,
         })
     }
@@ -516,10 +519,11 @@ impl WebView {
             ctx.set_cursor_icon(with(|s| s.cursor));
         }
         let mods = ctx.input(|i| i.modifiers);
+        let held = ctx.input(buttons);
         let at = |p: egui::Pos2, m: &egui::Modifiers| MouseEvent {
             x: ((p.x - rect.min.x) * scale) as i32,
             y: ((p.y - rect.min.y) * scale) as i32,
-            modifiers: flags(m),
+            modifiers: flags(m) | held,
         };
         let events = ctx.input(|i| i.events.clone());
         for event in events {
@@ -538,7 +542,14 @@ impl WebView {
                         egui::PointerButton::Middle => MouseButtonType::MIDDLE,
                         _ => MouseButtonType::RIGHT,
                     };
-                    host.send_mouse_click_event(Some(&at(pos, &modifiers)), kind, (!pressed) as i32, 1);
+                    // Two clicks close together are a double click (a word is selected), three a
+                    // triple (a paragraph).
+                    if pressed {
+                        let again = self.click.0.elapsed() < Duration::from_millis(500)
+                            && self.click.1.distance(pos) < 5.0;
+                        self.click = (Instant::now(), pos, if again { self.click.2 % 3 + 1 } else { 1 });
+                    }
+                    host.send_mouse_click_event(Some(&at(pos, &modifiers)), kind, (!pressed) as i32, self.click.2);
                 }
                 egui::Event::MouseWheel { unit, delta, modifiers, .. } => {
                     let k = if unit == egui::MouseWheelUnit::Line { 40.0 } else { 1.0 };
@@ -627,6 +638,15 @@ impl Drop for WebView {
 /// CEF's modifier flags: shift 2, control 4, alt 8.
 fn flags(m: &egui::Modifiers) -> u32 {
     (if m.shift { 2 } else { 0 }) | (if m.ctrl { 4 } else { 0 }) | (if m.alt { 8 } else { 0 })
+}
+
+/// CEF's flags for the mouse buttons held: left 16, middle 32, right 64. A move without the left
+/// one is a hover to the page, so a drag that doesn't carry it selects nothing.
+fn buttons(i: &egui::InputState) -> u32 {
+    use egui::PointerButton::*;
+    (if i.pointer.button_down(Primary) { 16 } else { 0 })
+        | (if i.pointer.button_down(Middle) { 32 } else { 0 })
+        | (if i.pointer.button_down(Secondary) { 64 } else { 0 })
 }
 
 /// The Windows virtual-key code CEF wants for `key`, or 0 for one it has none for.
