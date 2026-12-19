@@ -34,6 +34,7 @@ is added there in the same commit (ADR-0025).
   user's browser (ADR-0041). The gallery has a Web view section. Nothing to change in an app; one
   that uses it calls `webview::init()` first in `main`, ships `libcef.so` and CEF's other files
   beside its binary, and links with `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` in its `build.rs`.
+- A `webview::WebView` shows the skin's panel colour until the page has painted, not a hole.
 - `open::url`: opens a link in the user's browser.
 - Rosé Pine Dawn and Catppuccin Mocha skins, built in, with Everforest Dark's corners (6 px, and
   15 px for the window).

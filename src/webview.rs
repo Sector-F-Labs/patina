@@ -448,6 +448,8 @@ impl WebView {
                 host.was_resized();
             }
         }
+        // The window's colour until the page's first frame: a view is never a hole in the window.
+        ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
         if let Some(t) = &self.texture {
             ui.painter().image(
                 t.id(),
