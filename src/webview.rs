@@ -97,6 +97,17 @@ struct Shared {
     site: String,
     cursor: egui::CursorIcon,
     closed: bool,
+    /// What the page said about the spot last right-clicked, for the menu.
+    menu: Menu,
+}
+
+/// What the page's context menu would act on: CEF's own menu is cleared, and the widget draws
+/// Patina's with this.
+#[derive(Clone, Default)]
+struct Menu {
+    selection: String,
+    link: String,
+    editable: bool,
 }
 
 thread_local! {
@@ -109,6 +120,7 @@ thread_local! {
         site: String::new(),
         cursor: egui::CursorIcon::Default,
         closed: false,
+        menu: Menu { selection: String::new(), link: String::new(), editable: false },
     }) };
 }
 
@@ -278,6 +290,36 @@ wrap_request_handler! {
     }
 }
 
+wrap_context_menu_handler! {
+    struct Menus;
+
+    impl ContextMenuHandler {
+        /// CEF's own menu is empty (offscreen it would be a window of its own); what the page
+        /// offers is kept for [`WebView::ui`] to show as Patina's.
+        fn on_before_context_menu(
+            &self,
+            _b: Option<&mut Browser>,
+            _frame: Option<&mut Frame>,
+            params: Option<&mut ContextMenuParams>,
+            model: Option<&mut MenuModel>,
+        ) {
+            if let Some(params) = params {
+                let text = |s: CefStringUserfree| CefString::from(&s).to_string();
+                with(|s| {
+                    s.menu = Menu {
+                        selection: text(params.selection_text()),
+                        link: text(params.unfiltered_link_url()),
+                        editable: params.is_editable() != 0,
+                    }
+                });
+            }
+            if let Some(model) = model {
+                model.clear();
+            }
+        }
+    }
+}
+
 wrap_display_handler! {
     struct Titles;
 
@@ -317,6 +359,10 @@ wrap_client! {
 
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(Titles::new())
+        }
+
+        fn context_menu_handler(&self) -> Option<ContextMenuHandler> {
+            Some(Menus::new())
         }
     }
 }
@@ -382,6 +428,8 @@ pub struct WebView {
     focus: bool,
     /// The last press: when, where and how many in a row.
     click: (Instant, egui::Pos2, i32),
+    /// The press in progress was on something drawn over the page, and isn't the page's.
+    swallowed: bool,
     // Kept alive: CEF holds the pointer to it.
     _host: App,
 }
@@ -421,6 +469,7 @@ impl WebView {
             sent: (0, 0, 0.0),
             focus,
             click: (Instant::now(), egui::Pos2::ZERO, 0),
+            swallowed: false,
             _host: host,
         })
     }
@@ -537,6 +586,14 @@ impl WebView {
                 egui::Event::PointerButton { pos, button, pressed, modifiers }
                     if rect.contains(pos) || !pressed =>
                 {
+                    // A click on the menu (or anything else drawn over the page) isn't the page's:
+                    // it would clear the selection Copy is about to take.
+                    if pressed {
+                        self.swallowed = ctx.layer_id_at(pos).is_some_and(|l| l != ui.layer_id());
+                    }
+                    if self.swallowed {
+                        continue;
+                    }
                     let kind = match button {
                         egui::PointerButton::Primary => MouseButtonType::LEFT,
                         egui::PointerButton::Middle => MouseButtonType::MIDDLE,
@@ -615,8 +672,60 @@ impl WebView {
                 _ => {}
             }
         }
+        let menu = with(|s| s.menu.clone());
+        let mut pick = None;
+        crate::menu::context(&response, |ui| {
+            let mut item = |ui: &mut egui::Ui, enabled: bool, label: String, pick_: Pick| {
+                if ui.add_enabled(enabled, egui::Button::new(label)).clicked() {
+                    pick = Some(pick_);
+                    ui.close();
+                }
+            };
+            if menu.editable {
+                item(ui, !menu.selection.is_empty(), crate::fl!("edit-cut"), Pick::Cut);
+            }
+            item(ui, !menu.selection.is_empty(), crate::fl!("edit-copy"), Pick::Copy);
+            if menu.editable {
+                item(ui, true, crate::fl!("edit-paste"), Pick::Paste);
+            }
+            if !menu.link.is_empty() {
+                item(ui, true, crate::fl!("edit-copy-link"), Pick::CopyLink);
+            }
+            item(ui, true, crate::fl!("edit-select-all"), Pick::SelectAll);
+        });
+        let frame = browser().and_then(|b| b.focused_frame().or_else(|| b.main_frame()));
+        match pick {
+            // Copy hands the text to the desktop's clipboard itself: CEF's own isn't shared.
+            Some(Pick::Copy) => ctx.copy_text(menu.selection),
+            Some(Pick::CopyLink) => ctx.copy_text(menu.link),
+            Some(Pick::Cut) => {
+                ctx.copy_text(menu.selection);
+                if let Some(f) = frame {
+                    f.del();
+                }
+            }
+            Some(Pick::Paste) => {
+                response.request_focus();
+                ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
+            }
+            Some(Pick::SelectAll) => {
+                if let Some(f) = frame {
+                    f.select_all();
+                }
+            }
+            None => {}
+        }
         response
     }
+}
+
+/// What the page's right-click menu was asked for.
+enum Pick {
+    Cut,
+    Copy,
+    Paste,
+    CopyLink,
+    SelectAll,
 }
 
 impl Drop for WebView {

@@ -28,6 +28,7 @@ edit-cut = Cut
 edit-copy = Copy
 edit-paste = Paste
 edit-select-all = Select All
+edit-copy-link = Copy Link Address
 edit-bold = Bold
 edit-italic = Italic
 edit-strikethrough = Strikethrough
