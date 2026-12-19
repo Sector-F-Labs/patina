@@ -41,6 +41,7 @@ is added there in the same commit (ADR-0025).
   beside its binary, and links with `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` in its `build.rs`.
 - A web view has a right-click menu in Patina's style: Copy (to the desktop's clipboard), Select All,
   Copy Link Address over a link, and Cut and Paste in a text field. CEF's own menu is cleared.
+- Ctrl+C and Ctrl+X in a web view put the selection on the desktop's clipboard, not only CEF's own.
 - A drag in a web view selects text, and a double or triple click selects a word or a paragraph.
 - A `webview::WebView` shows the skin's panel colour until the page has painted, not a hole.
 - `open::url`: opens a link in the user's browser.

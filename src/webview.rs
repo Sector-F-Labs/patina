@@ -99,7 +99,14 @@ struct Shared {
     closed: bool,
     /// What the page said about the spot last right-clicked, for the menu.
     menu: Menu,
+    /// The page's selection, as it answered a copy; taken by the widget for the clipboard.
+    copied: Option<String>,
 }
+
+/// Asks the page for what is selected, in a text field or in the text. CEF has no call for it
+/// that answers, so the page says it on the console, where [`Titles`] listens for [`SELECTION`].
+const ASK_SELECTION: &str = "(()=>{const e=document.activeElement;const t=e&&typeof e.selectionStart==='number'&&e.selectionStart!==e.selectionEnd?e.value.substring(e.selectionStart,e.selectionEnd):String(getSelection());console.log('\\u0001patina-selection:'+t)})()";
+const SELECTION: &str = "\u{1}patina-selection:";
 
 /// What the page's context menu would act on: CEF's own menu is cleared, and the widget draws
 /// Patina's with this.
@@ -121,6 +128,7 @@ thread_local! {
         cursor: egui::CursorIcon::Default,
         closed: false,
         menu: Menu { selection: String::new(), link: String::new(), editable: false },
+        copied: None,
     }) };
 }
 
@@ -326,6 +334,25 @@ wrap_display_handler! {
     impl DisplayHandler {
         fn on_title_change(&self, _b: Option<&mut Browser>, title: Option<&CefString>) {
             with(|s| s.title = title.map(|t| t.to_string()));
+        }
+
+        /// The page's answer to [`ASK_SELECTION`]; it isn't shown as a console message.
+        fn on_console_message(
+            &self,
+            _b: Option<&mut Browser>,
+            _level: LogSeverity,
+            message: Option<&CefString>,
+            _source: Option<&CefString>,
+            _line: ::std::os::raw::c_int,
+        ) -> ::std::os::raw::c_int {
+            let message = message.map(|m| m.to_string()).unwrap_or_default();
+            match message.strip_prefix(SELECTION) {
+                Some(text) => {
+                    with(|s| s.copied = Some(text.to_string()));
+                    1
+                }
+                None => 0,
+            }
         }
 
         fn on_cursor_change(
@@ -659,18 +686,15 @@ impl WebView {
                         }));
                     }
                 }
-                egui::Event::Copy if keys => {
-                    if let Some(f) = browser().and_then(|b| b.focused_frame()) {
-                        f.copy();
-                    }
-                }
-                egui::Event::Cut if keys => {
-                    if let Some(f) = browser().and_then(|b| b.focused_frame()) {
-                        f.cut();
-                    }
-                }
+                // Copy and Cut: the selection goes to the desktop's clipboard (CEF's own isn't
+                // shared with it), once the page has said what it is.
+                egui::Event::Copy if keys => ask_selection(false),
+                egui::Event::Cut if keys => ask_selection(true),
                 _ => {}
             }
+        }
+        if let Some(text) = with(|s| s.copied.take()).filter(|t| !t.is_empty()) {
+            ctx.copy_text(text);
         }
         let menu = with(|s| s.menu.clone());
         let mut pick = None;
@@ -716,6 +740,16 @@ impl WebView {
             None => {}
         }
         response
+    }
+}
+
+/// Has the page say what it has selected, for the clipboard; `cut` also removes it from a field.
+fn ask_selection(cut: bool) {
+    if let Some(f) = browser().and_then(|b| b.focused_frame()) {
+        f.execute_java_script(Some(&CefString::from(ASK_SELECTION)), None, 0);
+        if cut {
+            f.cut();
+        }
     }
 }
 
