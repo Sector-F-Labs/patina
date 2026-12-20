@@ -20,6 +20,9 @@ use patina::tabs::{self, TabAction, TabStrip};
 use patina::tree::FolderTree;
 
 fn main() -> eframe::Result {
+    // CEF runs its helper processes as this binary (`--features webview`).
+    #[cfg(feature = "webview")]
+    patina::webview::init();
     let options = eframe::NativeOptions {
         viewport: frame::viewport(
             egui::ViewportBuilder::default()
@@ -29,6 +32,7 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([600.0, 400.0]),
             true,
         ),
+        wgpu_options: frame::wgpu(),
         ..Default::default()
     };
     eframe::run_native(
@@ -37,6 +41,31 @@ fn main() -> eframe::Result {
         Box::new(|cc| Ok(Box::new(Gallery::new(cc)))),
     )
 }
+
+/// What the Markdown section shows: a little of everything, tables with
+/// links and styled text in their cells included.
+#[cfg(feature = "markdown")]
+const MARKDOWN: &str = "\
+A paragraph with **bold**, *italic*, `code`, ~~strike~~ and a [link](https://github.com/Sector-F-Labs/patina).
+
+- A list
+- [x] with a finished task
+- [ ] and one to do
+
+> A quote.
+
+| Component | Where | Notes |
+| :-- | :-- | --: |
+| Frame | [patina::frame](https://docs.rs/patina-ui) | **title bar**, edges |
+| Tabs | `patina::tabs` | *closable* |
+| Markdown | [patina::markdown](https://docs.rs/patina-ui) | cells render their markdown |
+
+```rust
+fn main() {
+    println!(\"highlighted code\");
+}
+```
+";
 
 struct Gallery {
     custom_frame: bool,
@@ -65,6 +94,12 @@ struct Gallery {
     value: f32,
     checked: bool,
     choice: usize,
+    /// The Markdown section: a read-only document (`--features markdown`).
+    #[cfg(feature = "markdown")]
+    markdown: patina::markdown::Editor,
+    /// The Web view section: a page in a fixed-height box (`--features webview`).
+    #[cfg(feature = "webview")]
+    web: Option<patina::webview::WebView>,
     /// Where to save a screenshot, and whether one has been asked for.
     screenshot: Option<(PathBuf, bool)>,
 }
@@ -87,6 +122,20 @@ impl Gallery {
         let label = root
             .file_name()
             .map_or("/".into(), |n| n.to_string_lossy().into_owned());
+        #[cfg(feature = "markdown")]
+        let markdown = {
+            patina::markdown::install(&cc.egui_ctx);
+            let mut editor = patina::markdown::Editor::new(egui::Id::new("gallery-markdown"));
+            editor.load(MARKDOWN);
+            editor.set_read_only(true);
+            editor
+        };
+        #[cfg(feature = "webview")]
+        let web = {
+            let profile = std::env::temp_dir().join("patina-gallery-webview");
+            let config = patina::webview::Config::new("https://example.com", profile);
+            patina::webview::WebView::new(&cc.egui_ctx, config).ok()
+        };
         let gallery = Self {
             custom_frame: true,
             zoom: 100,
@@ -106,6 +155,10 @@ impl Gallery {
             value: 0.4,
             checked: true,
             choice: 0,
+            #[cfg(feature = "markdown")]
+            markdown,
+            #[cfg(feature = "webview")]
+            web,
             screenshot: std::env::var_os("PATINA_SCREENSHOT").map(|p| (PathBuf::from(p), false)),
         };
         gallery.apply_skin(&cc.egui_ctx);
@@ -436,6 +489,42 @@ impl Gallery {
         ui.add_space(16.0);
         ui.heading("Folder tree");
         ui.label(format!("Selected: {}", self.current.display()));
+        #[cfg(feature = "markdown")]
+        {
+            ui.add_space(16.0);
+            ui.heading("Markdown");
+            ui.label(
+                "patina::markdown shows a document: headings, lists, tables, code and images.",
+            );
+            ui.add_space(8.0);
+            self.markdown.show(ui);
+            if let Some(url) = self.markdown.take_link() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            }
+        }
+        #[cfg(feature = "webview")]
+        {
+            ui.add_space(16.0);
+            ui.heading("Web view");
+            ui.label(
+                "patina::webview is a web page in the window: Chromium's engine drawn into a \
+                 texture, with the mouse and keyboard forwarded. Links to other sites open in \
+                 the browser.",
+            );
+            ui.add_space(8.0);
+            match &mut self.web {
+                Some(web) => {
+                    let size = egui::vec2(ui.available_width(), 360.0);
+                    ui.allocate_ui(size, |ui| {
+                        ui.set_min_size(size);
+                        web.ui(ui);
+                    });
+                }
+                None => {
+                    ui.label("The web view didn't start: libcef.so isn't beside the binary.");
+                }
+            }
+        }
     }
 }
 
@@ -598,7 +687,9 @@ impl eframe::App for Gallery {
 
         egui::CentralPanel::default()
             .frame(egui::Frame::central_panel(ui.style()))
-            .show(ui, |ui| self.widgets(ui));
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| self.widgets(ui));
+            });
 
         if self.custom_frame {
             frame::edges(&ctx, radius, style.border);

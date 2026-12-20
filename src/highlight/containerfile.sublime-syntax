@@ -1,0 +1,278 @@
+%YAML 1.2
+---
+# Containerfiles and Dockerfiles: instructions, images and stages, flags,
+# variables, ports, exec-form arrays, and the shell of RUN, CMD and
+# ENTRYPOINT and their heredocs. bat's Dockerfile leaves all but the
+# keywords plain. The shell is lexed here rather than embedding bat's bash,
+# so this syntax stands alone: a set with bash in it would have to link all
+# of bat's syntaxes again.
+name: Containerfile
+file_extensions: [Containerfile, containerfile, Dockerfile, dockerfile]
+first_line_match: ^\s*(?i:(from(?!\s+\S+\s+import)|arg))\s+
+scope: source.containerfile
+
+variables:
+  onbuild: (?i:^\s*(?:(onbuild)\s+)?)
+
+contexts:
+  main:
+    - match: ^\s*(#)\s*(?i:(syntax|escape|check))\s*(=)\s*(.*)$
+      captures:
+        1: comment.line.containerfile punctuation.definition.comment.containerfile
+        2: keyword.other.directive.containerfile
+        3: keyword.operator.assignment.containerfile
+        4: string.unquoted.containerfile
+    - include: comment
+    - match: '{{onbuild}}(?i:(from))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: from
+    - match: '{{onbuild}}(?i:(run|cmd|entrypoint))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: command
+    - match: '{{onbuild}}(?i:(healthcheck))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: healthcheck
+    - match: '{{onbuild}}(?i:(arg|env|label))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: assignments
+    - match: '{{onbuild}}(?i:(expose))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: ports
+    - match: '{{onbuild}}(?i:(copy|add|workdir|user|volume|stopsignal|shell|maintainer))\b'
+      captures:
+        1: keyword.control.containerfile
+        2: keyword.control.containerfile
+      push: arguments
+
+  comment:
+    - match: ^\s*(#).*$\n?
+      scope: comment.line.number-sign.containerfile
+      captures:
+        1: punctuation.definition.comment.containerfile
+
+  # The end of an instruction: its line's end, unless a backslash carries it on.
+  end:
+    - match: \\\s*$\n?
+      scope: punctuation.separator.continuation.containerfile
+    - include: comment
+    - match: \n
+      pop: true
+
+  flag:
+    - match: (--[\w-]+)(=)?
+      captures:
+        1: entity.other.attribute-name.containerfile
+        2: keyword.operator.assignment.containerfile
+      push: flag-value
+
+  flag-value:
+    - match: (?=\s|$)
+      pop: true
+    - match: (?<=--from=)[\w.-]+(?=\s|$)
+      scope: entity.name.function.stage.containerfile
+    - include: variable
+    - include: string
+    - match: '[^\s"''$\\]+'
+      scope: string.unquoted.containerfile
+
+  variable:
+    - match: (\$\{)([\w]+)(?:(:[-+?])([^}]*))?(\})
+      captures:
+        0: variable.other.containerfile
+        1: punctuation.definition.variable.containerfile
+        3: keyword.operator.containerfile
+        5: punctuation.definition.variable.containerfile
+    - match: (\$)\w+
+      scope: variable.other.containerfile
+      captures:
+        1: punctuation.definition.variable.containerfile
+
+  string:
+    - match: '"'
+      scope: punctuation.definition.string.begin.containerfile
+      push:
+        - meta_scope: string.quoted.double.containerfile
+        - match: \\.
+          scope: constant.character.escape.containerfile
+        - include: variable
+        - match: '"'
+          scope: punctuation.definition.string.end.containerfile
+          pop: true
+        - match: (?=\n)
+          pop: true
+    - match: "'"
+      scope: punctuation.definition.string.begin.containerfile
+      push:
+        - meta_scope: string.quoted.single.containerfile
+        - match: "'"
+          scope: punctuation.definition.string.end.containerfile
+          pop: true
+        - match: (?=\n)
+          pop: true
+
+  from:
+    - include: end
+    - include: flag
+    - match: (?i:\b(as)\s+([\w.-]+))
+      captures:
+        1: keyword.control.containerfile
+        2: entity.name.function.stage.containerfile
+    - include: variable
+    - match: '[^\s$\\]+'
+      scope: entity.name.class.image.containerfile
+
+  arguments:
+    - include: end
+    - include: flag
+    - match: <<-?(["']?)(\w+)\1
+      scope: keyword.operator.heredoc.containerfile
+      set: heredoc-text
+    - include: exec-form
+    - include: variable
+    - include: string
+
+  assignments:
+    - include: end
+    - match: ([\w.-]+)(=)
+      captures:
+        1: variable.other.readwrite.containerfile
+        2: keyword.operator.assignment.containerfile
+      push: value
+    - match: (?<=\s)[\w.-]+(?=\s*$)
+      scope: variable.other.readwrite.containerfile
+    - include: string
+
+  value:
+    - match: (?=\s|$)
+      pop: true
+    - include: variable
+    - include: string
+    - match: '[^\s"''$\\]+'
+      scope: string.unquoted.containerfile
+
+  ports:
+    - include: end
+    - include: variable
+    - match: \b\d+(?:-\d+)?(/(?i:tcp|udp|sctp))?\b
+      scope: constant.numeric.port.containerfile
+      captures:
+        1: storage.modifier.protocol.containerfile
+
+  healthcheck:
+    - include: end
+    - include: flag
+    - match: (?i:\b(none)\b)
+      scope: constant.language.containerfile
+    - match: (?i:\b(cmd)\b)
+      scope: keyword.control.containerfile
+      set: command
+
+  # RUN, CMD, ENTRYPOINT: a JSON array, else a shell command.
+  command:
+    - include: flag
+    - include: exec-form
+    - match: (?=\S|$)
+      set: shell
+
+  exec-form:
+    - match: \[
+      scope: punctuation.section.array.begin.containerfile
+      push:
+        - match: \]
+          scope: punctuation.section.array.end.containerfile
+          pop: true
+        - match: ','
+          scope: punctuation.separator.containerfile
+        - include: string
+        - match: \\\s*$\n?
+          scope: punctuation.separator.continuation.containerfile
+        - match: \n
+          pop: true
+
+  # A shell command, in a word's place to be a command: its first word, or
+  # one after && || ; | or $(.
+  shell:
+    - include: shell-common
+    - match: \b(?:if|then|else|elif|fi|for|while|until|do|done|case|esac|in|select|function)\b(?=\s|;|$)
+      scope: keyword.control.shell
+    - match: ([A-Za-z_]\w*)(=)
+      captures:
+        1: variable.other.readwrite.shell
+        2: keyword.operator.assignment.shell
+      push: shell-value
+    - match: '[^\s;&|<>()"''`$\\#]+'
+      scope: variable.function.shell
+      set: shell-args
+    - include: shell-words
+
+  shell-args:
+    - include: shell-common
+    - match: \|\||&&|[;|&]
+      scope: keyword.operator.shell
+      set: shell
+    - match: (?<=\s)--?\w[\w-]*
+      scope: variable.parameter.option.shell
+    - match: (?<=\s)(#).*(?=\n)
+      scope: comment.line.number-sign.shell
+      captures:
+        1: punctuation.definition.comment.shell
+    - include: shell-words
+
+  shell-value:
+    - match: (?=[\s;&|<>()])
+      pop: true
+    - include: shell-words
+    - match: '[^\s;&|<>()"''`$\\]+'
+      scope: string.unquoted.shell
+
+  shell-common:
+    # The line's end, but not a backslash's: the instruction's end.
+    - match: (?=\n)|(?<=[^\\]\n)$
+      pop: true
+    - match: \\\n
+      scope: punctuation.separator.continuation.shell
+    # <<EOT: the lines to EOT are shell too.
+    - match: <<-?(["']?)(\w+)\1
+      scope: keyword.operator.heredoc.containerfile
+      embed: heredoc-shell
+      embed_scope: meta.heredoc.containerfile
+      escape: ^\s*(\2)\s*\n
+      escape_captures:
+        1: keyword.operator.heredoc.containerfile
+    - match: \d*(?:>>|>&|<&|>|<)\d*
+      scope: keyword.operator.redirection.shell
+    - match: \$\(
+      scope: keyword.operator.substitution.shell
+      set: shell
+    - match: \)
+      scope: keyword.operator.substitution.shell
+
+  shell-words:
+    - include: variable
+    - match: (\$)[@*#?$!0-9-]
+      scope: variable.language.shell
+      captures:
+        1: punctuation.definition.variable.shell
+    - include: string
+
+  heredoc-shell:
+    - match: (?=\S)
+      push: shell
+
+  # COPY <<EOF dest: the file's text, to EOF.
+  heredoc-text:
+    - meta_content_scope: meta.heredoc.containerfile
+    - match: ^\s*(\2)\s*$\n?
+      captures:
+        1: keyword.operator.heredoc.containerfile
+      pop: true

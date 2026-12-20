@@ -11,6 +11,144 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.20 — 2026-12-20
+
+### Upgrading
+
+- Nothing has to change to build. To put the app's wording in a Fluent file (ADR-0037): add
+  `i18n.toml` beside `Cargo.toml` (`fallback_language = "en-GB"`, and `assets_dir = "i18n"` under
+  `[fluent]`), put the messages in `i18n/en-GB/<package>.ftl` (the package's name, `_` for `-`),
+  call `patina::i18n!();` at the crate root, and replace each literal with `patina::fl!("id")`.
+  The skill's templates do all of this.
+- Pass `wgpu_options: patina::frame::wgpu()` in the app's `eframe::NativeOptions` (ADR-0040).
+  Without it a window takes wgpu's 64 MiB memory blocks, and on an NVIDIA card without Resizable
+  BAR a few windows exhaust the driver's 256 MiB BAR1 and can hang the GPU.
+- `TabStrip::noun` and `new_hint` take text the app has translated (`fl!`); the defaults, "Tab"
+  and "New Tab (Ctrl+T)", are now in the desktop's language.
+- The Calendar and Notebook skins are gone. An app that defaults to either, or a config that names
+  it, gets `Default` unless the file is in the app's own skins folder; Rosé Pine Dawn and
+  Catppuccin Mocha take their place.
+- A web view that fills the bottom of a window with rounded corners paints square over them. Call
+  `WebView::round(CornerRadius { sw: radius, se: radius, ..Default::default() })` before `ui`.
+
+### Changed
+
+- `WebView::load` returns whether the page was navigated; `false` before CEF has made the page, so
+  an app that loads right after `WebView::new` asks again on a later frame.
+
+### Added
+
+- `FolderTree::hidden(true)` lists files and folders whose names start with a dot, dimmed;
+  `.git` stays out (ADR-0042).
+- `patina::webview` (feature `webview`): a web page as a widget, Chromium's engine drawn into an
+  egui texture with the mouse and keyboard forwarded to it, and links to other sites sent to the
+  user's browser (ADR-0041). The gallery has a Web view section. Nothing to change in an app; one
+  that uses it calls `webview::init()` first in `main`, ships `libcef.so` and CEF's other files
+  beside its binary, and links with `cargo:rustc-link-arg-bins=-Wl,-rpath,$ORIGIN` in its `build.rs`.
+- A web view has a right-click menu in Patina's style: Copy (to the desktop's clipboard), Select All,
+  Copy Link Address over a link, and Cut and Paste in a text field. CEF's own menu is cleared.
+- Ctrl+C and Ctrl+X in a web view put the selection on the desktop's clipboard, not only CEF's own.
+- A drag in a web view selects text, and a double or triple click selects a word or a paragraph.
+- A `webview::WebView` shows the skin's panel colour until the page has painted, not a hole.
+- `open::url`: opens a link in the user's browser.
+- Rosé Pine Dawn and Catppuccin Mocha skins, built in, with Everforest Dark's corners (6 px, and
+  15 px for the window).
+- `TabStrip::busy(&[bool])`: those tabs show a spinner in place of their icon (before the title, in
+  any label), as a window list does for an app that's starting. Nothing to change in an app.
+- `frame::wgpu`: eframe's wgpu settings with the device asking for small memory blocks
+  (ADR-0040).
+- An Adwaita skin, built in: libadwaita's colours, light or dark as the desktop's style is
+  (ADR-0039).
+- A skin's `[dark]` section, with `colors`, `controls` and `window`, gives it a dark face: such a
+  skin follows the desktop's light or dark style, and `Skin::follows_desktop` is true for it.
+- `FolderTree::show_with_menu`: `show`, with a closure drawing each row's right-click menu, given
+  the row's path and whether it's a folder; the space below the rows gives the root. For an app
+  to make or remove files from the tree.
+- `FolderTree::relist` lists a folder again while its rows stay shown, and `FolderTree::listed`
+  gives the folders listed, for an app to watch and show files another program creates or removes.
+- `markdown::Editor::set_fit`: the editor takes only the height its document needs, with no space
+  below to click into no empty paragraph after closing code, and no Copy on code blocks, for a popup showing a little markdown (Programmer's hovers).
+- `fallback` (feature `fallback`): characters the app's fonts lack are found among the
+  system's fonts and added after the app's own (ADR-0038). Call `fallback::cover(ctx, text)` with
+  text as it's loaded or changes; a cache of laid-out text checks `fallback::generation(ctx)`.
+- `dialog::shortcut_hint`: the shortcut that reaches an input, greyed at its right while it's
+  empty. `FolderTree::set_filter_shortcut` shows one in the filter box, `focus_filter` gives the
+  box the keyboard, and `filter_focused` says whether it has it.
+- `FolderTree::opened` and `FolderTree::open_folders`: the folders open in a tree, for an app to
+  keep between runs and open again.
+- `highlight`: a Containerfile syntax of its own, in place of bat's Dockerfile: images, stages,
+  flags, variables, `KEY=value`, ports, exec-form arrays, heredocs, and RUN, CMD and ENTRYPOINT
+  as shell. `detect` finds it by name (`Containerfile`, `Dockerfile.dev`, `app.containerfile`)
+  whatever the first line, and `language_for("dockerfile")` gives it.
+- `TabStrip::groups`: a line between tabs of different groups, as a window list shows its virtual
+  desktops.
+- `patina::i18n`: wording in Fluent files (ADR-0037). `patina::i18n!()` embeds the crate's
+  `i18n/` folder and picks the language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` and `LANG`;
+  `patina::fl!("id", arg = value)` looks a message up, and fails to compile if the id isn't in
+  the English file or its arguments differ. A message a translation lacks is shown in English.
+- Swedish (`i18n/sv/`) for Patina's own wording, and `language = "sv"` in
+  `~/.config/patina/config.toml` to choose a language over the desktop's (Settings > Language
+  writes it): `patina::i18n::LANGUAGES`, `chosen_language` and `config_path`. Apps read it as they
+  start. Nothing to change in an app.
+- Patina's own wording (the window buttons and window menu, tabs, the folder tree, the markdown
+  editor's menus, tables, code blocks and images) is in `i18n/en-GB/patina_ui.ftl`, so it can be
+  translated. The English is unchanged.
+
+- `frame::drops::receive(ctx, frame)`: text and files dragged in from other apps on Wayland, which
+  winit doesn't take. Call it from `App::ui` next to `shadow::request` (once per window; later calls
+  do nothing); `frame::release_grab`, already in `raw_input_hook`, hands them to egui: files as
+  `dropped_files`, text as an `Event::Paste` the focused text field inserts. An app that takes drops
+  itself (Files, Teleprinter) doesn't call it.
+- `[bar] corner_radius` in a skin, and `Skin::bar` (`BarSkin`): the rounding of the desktop bar and
+  its menus, so a skin can square them (Steam Classic does). Nothing to change in an app.
+- `frame::shadow::request` works on FreeBSD too, where it asked for nothing: the window's shadow was
+  gated on Linux, though it's only the Wayland protocol and `memfd_create`, which FreeBSD has. Nothing
+  to change in an app.
+- The gallery has a Markdown section (`make gallery` builds it with the `markdown` feature): a
+  read-only document with a table, links, a list, a quote and code. Nothing to change in an app.
+- `emoji::line(painter, text, font, colour, max_width) -> Line`: one line of text for a row drawn
+  with a painter, its emoji in colour and the text cut with an ellipsis at `max_width`;
+  `Line::size()` and `Line::paint(painter, pos)`. For where `emoji::label` doesn't fit: a name in a
+  list, a title in a card. Nothing to change in an app.
+- `emoji::label_with(ui, text, size, style)`: `emoji::label` with the text's size and style (strong,
+  weak, coloured) chosen. Nothing to change in an app.
+- `emoji::hide(&mut job) -> Vec<Placed>` and `emoji::paint_placed(painter, galley, origin, &placed)`:
+  colour emoji in a `TextEdit`. Call `hide` on the layout job your layouter makes (emoji take their
+  room, invisibly) and `paint_placed` with the edit's `galley` and `galley_pos` after it, as the
+  markdown editor does. Nothing to change in an app.
+- `tabs::keys_leaving_close(ctx, count, shown)`: `tabs::keys` without Ctrl+W, for an app that uses
+  that key for something else (vim's window commands). Nothing to change in an app.
+
+### Added
+
+- `FolderTree::navigate(Nav)` and `set_keyboard(bool)`: the keyboard moves through the tree's rows
+  (`Nav::Down`, `Up`, `Top`, `Bottom`, `Open` a folder or go into it, `Close` it or go to its
+  parent, `Activate`), done as the rows are drawn; a file to open comes back from `show` as a click
+  does. While a filter is on the same calls move through the matches. The row the keyboard is on is
+  drawn selected while `set_keyboard(true)`. For an app with vim keys. Nothing to change in an app.
+
+### Changed
+
+- The markdown editor, editing, opens a link in the browser on a plain click, not only on Ctrl-click
+  (read-only it still hands the link to the app through `take_link`). To edit a link's text,
+  right-click it to put the caret there, or use the arrow keys. In a table, a link in a cell is
+  followed the same way and the cell's menu has Edit Cell. A Notebook-like app has nothing to
+  change; its users are told that a click opens a link.
+
+### Fixed
+
+- A markdown table's cells showed their inline markdown as source (`[text](url)`, `**bold**`).
+  They show as it looks now: links, bold, italic, code and strike-through, until the cell is
+  clicked to edit it. A link follows on a click when the editor is read-only (`Editor::take_link`)
+  and on Ctrl-click while editing, as in the text. Columns are sized by what shows. Nothing to
+  change in an app.
+- A menu item with a check or a radio and a shortcut (`Entry::item(..).check(..).shortcut(..)`) showed no
+  shortcut in the window's menus: its text was left out. It is a flat button lit when on now, with the
+  shortcut at its right. Items without a shortcut keep their checkbox or radio. Nothing to change in an app.
+- A `TabStrip` tab showing only its icon was lit, shown or hovered, edge to edge with square corners,
+  so at the end of a rounded bar (the Patina desktop's window list) the corners stuck out past it. It
+  is lit by a rounded square inside the tab now, as a dock's icons are. Nothing to change in an app.
+
 ## 0.1.19 — 2026-11-14
 
 ### Fixed

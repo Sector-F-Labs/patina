@@ -70,6 +70,8 @@ const ICON_TAB: f32 = 44.0;
 enum Mark {
     Icon(egui::TextureId),
     Letter(char),
+    /// A spinner, for a tab whose app is starting.
+    Busy,
 }
 
 /// The tabs, each named by its title, then `+` for a new one. They share
@@ -84,10 +86,12 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     bar: Color32,
     span: Option<egui::Rangef>,
     id: Id,
-    new_hint: &'a str,
+    /// `None`: "New Tab (Ctrl+T)" in the desktop's language.
+    new_hint: Option<&'a str>,
     new_tab: bool,
     closable: bool,
-    noun: &'a str,
+    /// `None`: "Tab" in the desktop's language.
+    noun: Option<&'a str>,
     icons: Option<&'a [Option<egui::TextureId>]>,
     label: TabLabel,
     menu: Option<&'a mut TabMenu<'a>>,
@@ -95,6 +99,8 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     own_tooltip: Option<&'a mut OwnTooltip<'a>>,
     moved: Option<&'a mut Moved<'a>>,
     launchers: &'a [bool],
+    busy: &'a [bool],
+    groups: &'a [usize],
     separator: bool,
 }
 
@@ -115,10 +121,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             bar: style.title_bar,
             span: None,
             id: Id::new("patina_tabs"),
-            new_hint: "New Tab (Ctrl+T)",
+            new_hint: None,
             new_tab: true,
             closable: true,
-            noun: "Tab",
+            noun: None,
             icons: None,
             label: TabLabel::Title,
             menu: None,
@@ -126,6 +132,8 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             own_tooltip: None,
             moved: None,
             launchers: &[],
+            busy: &[],
+            groups: &[],
             separator: true,
         }
     }
@@ -161,6 +169,14 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         self.launchers.get(i).copied().unwrap_or(false)
     }
 
+    /// Which tabs are busy, by index: each shows a spinner in place of its
+    /// icon, before its title if it shows one, as a window list does for an
+    /// app that's starting. Past the end of `busy`, none is.
+    pub fn busy(mut self, busy: &'a [bool]) -> Self {
+        self.busy = busy;
+        self
+    }
+
     /// The tabs can be dragged along the strip to put them in another
     /// order (ADR-0021): a line marks where a dragged tab would go, and on
     /// the drop this is called with the tab and its new index, as
@@ -189,7 +205,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                     .map_or('?', |c| c.to_uppercase().next().unwrap_or(c)),
             ),
         };
+        let busy = self.busy.get(i).copied().unwrap_or(false);
+        let mark = || if busy { Mark::Busy } else { mark() };
         match label {
+            TabLabel::Title if busy => (Some(Mark::Busy), true),
             TabLabel::Title => (None, true),
             TabLabel::Icon => (Some(mark()), false),
             TabLabel::IconAndTitle => (Some(mark()), true),
@@ -237,6 +256,22 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         self
     }
 
+    /// Which group each tab is in, by index: a line is drawn between tabs of different groups,
+    /// as a window list shows its virtual desktops. Tabs past the slice join the last group.
+    pub fn groups(mut self, groups: &'a [usize]) -> Self {
+        self.groups = groups;
+        self
+    }
+
+    /// Whether tab `i` starts a new group, after tab `i - 1`.
+    fn group_starts(&self, i: usize) -> bool {
+        i > 0
+            && self
+                .groups
+                .get(i)
+                .is_some_and(|g| self.groups.get(i - 1) != Some(g))
+    }
+
     /// Whether a line sets the tabs off from what's before them, as from a
     /// title bar's menus; on by default. Off for tabs that stand alone, as
     /// a window list of its own does.
@@ -246,9 +281,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
     }
 
     /// What a tab is, for the menu and the close button: "Close Tab" by
-    /// default, "Close Window" with `noun("Window")`.
+    /// default, "Close Window" with `noun("Window")`. Pass it translated (`fl!`).
     pub fn noun(mut self, noun: &'a str) -> Self {
-        self.noun = noun;
+        self.noun = Some(noun);
         self
     }
 
@@ -268,7 +303,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
 
     /// The `+` tab's tooltip.
     pub fn new_hint(mut self, hint: &'a str) -> Self {
-        self.new_hint = hint;
+        self.new_hint = Some(hint);
         self
     }
 
@@ -291,7 +326,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         // The menus' text colour, and the panel's for the shown tab.
         let ink = ui.visuals().widgets.inactive.text_color();
         let mut action = None;
-        if self.separator {
+        // The item spacing a separator makes up to, kept from before the tabs zero it.
+        let gap = ui.spacing().item_spacing.x;
+        let draw_separator = |ui: &mut egui::Ui, gap: f32| {
             // The row's height, not the bar's that the tabs span, and as
             // far from the tabs in a menu bar, which has no item spacing.
             let size = egui::vec2(6.0, crate::frame::ROW_HEIGHT.min(ui.available_height()));
@@ -300,19 +337,29 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| ui.add(egui::Separator::default().vertical().spacing(6.0)),
             );
-            ui.add_space((8.0 - ui.spacing().item_spacing.x).max(0.0));
+            ui.add_space((8.0 - gap).max(0.0));
+        };
+        if self.separator {
+            draw_separator(ui, gap);
         }
         ui.spacing_mut().item_spacing.x = 0.0;
         let launchers = (0..self.titles.len()).filter(|&i| self.launcher(i)).count();
         let n = (self.titles.len() - launchers).max(1) as f32;
+        let breaks = (0..self.titles.len())
+            .filter(|&i| self.group_starts(i))
+            .count();
         let plus = if self.new_tab { PLUS } else { 0.0 };
         let icons_only = self.icons.is_some() && self.label == TabLabel::Icon;
         let width = if icons_only {
             ICON_TAB
         } else {
-            ((ui.available_width() - plus - launchers as f32 * ICON_TAB) / n).clamp(48.0, 200.0)
+            ((ui.available_width() - plus - launchers as f32 * ICON_TAB - breaks as f32 * 14.0) / n)
+                .clamp(48.0, 200.0)
         };
-        let close_label = format!("Close {}", self.noun);
+        let noun = self
+            .noun
+            .map_or_else(|| crate::fl!("tab-noun"), str::to_string);
+        let close_label = crate::fl!("tab-close", noun = noun.as_str());
         let sense = if moved.is_some() {
             egui::Sense::click_and_drag()
         } else {
@@ -324,6 +371,9 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         for (i, title) in self.titles.iter().enumerate() {
             let title = title.as_ref();
             let launcher = self.launcher(i);
+            if self.group_starts(i) {
+                draw_separator(ui, 0.0);
+            }
             let (fill, ink) = if i == self.shown && !launcher {
                 (Some(shown), global.visuals.strong_text_color())
             } else {
@@ -376,7 +426,11 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 }
             } else if self.new_tab || self.closable || menu.is_some() {
                 response.context_menu(|ui| {
-                    if self.new_tab && ui.button(format!("New {}", self.noun)).clicked() {
+                    if self.new_tab
+                        && ui
+                            .button(crate::fl!("tab-new", noun = noun.as_str()))
+                            .clicked()
+                    {
                         action = Some(TabAction::New);
                         ui.close();
                     }
@@ -436,7 +490,10 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 egui::Sense::click(),
                 look,
             )
-            .on_hover_text(self.new_hint)
+            .on_hover_text(
+                self.new_hint
+                    .map_or_else(|| crate::fl!("tab-new-hint"), str::to_string),
+            )
             .clicked()
             {
                 action = Some(TabAction::New);
@@ -468,7 +525,13 @@ struct Look<'t> {
 ///
 /// On the Patina desktop, Super+T and Super+W arrive as these keys.
 pub fn keys(ctx: &egui::Context, count: usize, shown: usize) -> Option<TabAction> {
-    keys_with(ctx, count, shown, egui::Modifiers::CTRL)
+    keys_with(ctx, count, shown, egui::Modifiers::CTRL, true)
+}
+
+/// [`keys`] without Ctrl+W, for an app where that key means something else (vim's window
+/// commands): Ctrl+T, Ctrl+PageUp/PageDown and Alt+digits as before, and Ctrl+W left for the app.
+pub fn keys_leaving_close(ctx: &egui::Context, count: usize, shown: usize) -> Option<TabAction> {
+    keys_with(ctx, count, shown, egui::Modifiers::CTRL, false)
 }
 
 /// [`keys`] for a terminal, whose Ctrl+T and Ctrl+W belong to the shell:
@@ -480,6 +543,7 @@ pub fn terminal_keys(ctx: &egui::Context, count: usize, shown: usize) -> Option<
         count,
         shown,
         egui::Modifiers::CTRL | egui::Modifiers::SHIFT,
+        true,
     )
 }
 
@@ -489,6 +553,7 @@ fn keys_with(
     count: usize,
     shown: usize,
     new_close: egui::Modifiers,
+    close: bool,
 ) -> Option<TabAction> {
     const DIGITS: [egui::Key; 9] = {
         use egui::Key::*;
@@ -499,7 +564,7 @@ fn keys_with(
         if consume_exact(i, new_close, egui::Key::T) {
             action = Some(TabAction::New);
         }
-        if count > 0 && consume_exact(i, new_close, egui::Key::W) {
+        if close && count > 0 && consume_exact(i, new_close, egui::Key::W) {
             action = Some(TabAction::Close(shown.min(count - 1)));
         }
         if count > 0 && i.consume_key(egui::Modifiers::CTRL, egui::Key::PageUp) {
@@ -569,7 +634,16 @@ fn tab(
         ui.rect_contains_pointer(rect)
             .then(|| ui.visuals().widgets.hovered.weak_bg_fill)
     }) {
-        painter.rect_filled(rect, 0.0, fill);
+        if text.is_empty() && mark.is_some() {
+            // An icon alone is lit by a rounded square inside the tab, as a
+            // dock's: lit edge to edge, the end tab's corners stuck out past
+            // a rounded bar it sat in.
+            let side = (rect.width().min(rect.height()) - 6.0).max(0.0);
+            let square = Rect::from_center_size(rect.center(), egui::Vec2::splat(side));
+            painter.rect_filled(square, (side * 0.22).max(6.0), fill);
+        } else {
+            painter.rect_filled(rect, 0.0, fill);
+        }
     }
     let room = if closable && width > 4.0 * CLOSE {
         width - 2.0 * CLOSE - 8.0
@@ -606,6 +680,7 @@ fn tab(
                 let uv = Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
                 painter.image(texture, at, uv, tint);
             }
+            Mark::Busy => egui::Spinner::new().size(ICON).color(ink).paint_at(ui, at),
             Mark::Letter(letter) => {
                 painter.rect_filled(
                     at,
@@ -972,6 +1047,40 @@ mod tests {
                 .show(ui);
         });
         action
+    }
+
+    #[test]
+    fn a_busy_tab_spins_in_place_of_its_icon() {
+        // Whether the second tab's icon was drawn, with it busy or not.
+        fn icon_drawn(label: TabLabel, busy: bool) -> bool {
+            let ctx = egui::Context::default();
+            let screen = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+            let icon = egui::TextureId::User(7);
+            let output = ctx.run_ui(
+                RawInput {
+                    screen_rect: Some(screen),
+                    ..Default::default()
+                },
+                |ui| {
+                    let style = FrameStyle::from_visuals(ui.visuals());
+                    let icons = [None, Some(icon)];
+                    TabStrip::new(&TITLES, 1, &style)
+                        .icons(&icons)
+                        .label(label)
+                        .busy(&[false, busy])
+                        .new_tab(false)
+                        .show(ui);
+                },
+            );
+            output.shapes.iter().any(|c| match &c.shape {
+                egui::Shape::Mesh(m) => m.texture_id == icon,
+                _ => false,
+            })
+        }
+        for label in [TabLabel::Icon, TabLabel::IconAndTitle] {
+            assert!(icon_drawn(label, false), "{label:?}");
+            assert!(!icon_drawn(label, true), "{label:?}: a spinner instead");
+        }
     }
 
     #[test]

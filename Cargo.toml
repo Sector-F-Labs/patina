@@ -1,6 +1,6 @@
 [package]
 name = "patina-ui"
-version = "0.1.19"
+version = "0.1.20"
 edition = "2024"
 license = "BSD-3-Clause"
 description = "Patina: the window frame, components and design language shared by Photograph, UnAmp and other egui desktop apps"
@@ -26,9 +26,20 @@ highlight = ["dep:syntect", "dep:two-face"]
 # colour glyphs. The font isn't in this crate (10 MB, over crates.io's limit): the
 # app depends on patina-emoji-font from git and calls emoji::install (ADR-0031).
 emoji = ["dep:ttf-parser", "dep:image"]
+# Characters the app's fonts lack, from the system's fonts (patina::fallback, ADR-0038).
+fallback = ["dep:fontdb", "dep:ttf-parser"]
+# A web page as a widget (patina::webview, ADR-0041): Chromium's engine, CEF, drawn offscreen into
+# a texture. Building it downloads CEF (hundreds of MB) and an app that uses it ships libcef.so.
+webview = ["dep:cef"]
 
 [dependencies]
 egui = "0.35"
+# frame::wgpu, the device settings eframe gets (ADR-0040); its wgpu is eframe's.
+egui-wgpu = { version = "0.35", default-features = false }
+# Wording in Fluent files, checked at compile time and embedded (patina::i18n, ADR-0037).
+i18n-embed = { version = "0.16", features = ["fluent-system", "desktop-requester"] }
+i18n-embed-fl = "0.10"
+rust-embed = { version = "8", features = ["debug-embed"] }
 pulldown-cmark = { version = "0.13", default-features = false, optional = true }
 egui_extras = { version = "0.35", features = ["file", "image", "gif", "webp", "svg_text"], optional = true }
 syntect = { version = "5.3", default-features = false, features = ["default-fancy"], optional = true }
@@ -36,6 +47,8 @@ syntect = { version = "5.3", default-features = false, features = ["default-fanc
 two-face = { version = "0.4", default-features = false, features = ["syntect-fancy"], optional = true }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"], optional = true }
 ttf-parser = { version = "0.25.1", optional = true }
+fontdb = { version = "0.24", optional = true }
+cef = { version = "158", optional = true }
 dirs = "7"
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
@@ -43,7 +56,7 @@ toml = "1"
 zbus = "5"
 raw-window-handle = "0.6"
 
-[target.'cfg(target_os = "linux")'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 libc = "0.2"
 # The window shadow (src/shadow.rs): the protocol on the toolkit's own connection.
 wayland-client = "0.31"

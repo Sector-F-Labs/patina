@@ -48,6 +48,11 @@ Patina re-exports `egui`, and an app has to use the same egui version.
   faded icons for something not open (`launchers`).
 - **`tree`**: a sidebar folder tree that lists folders, and with `files(true)` their files, on
   worker threads, so slow network shares never block the UI.
+- **`i18n`**: the words an app shows, in Fluent files beside its code (`i18n/en-GB/<package>.ftl`),
+  translated by adding a folder per language. `patina::i18n!()` loads them in the desktop's
+  language and `patina::fl!("id")` looks one up, checked against the English file when it
+  compiles. Patina's own frame, tabs, tree and markdown editor use it. See
+  [ADR-0037](docs/adr/0037-wording-lives-in-fluent-files.md).
 - **`ime`**: `drop_repeated_preedits`, for `App::raw_input_hook`. Without it, a focused text field
   on GNOME's Wayland keeps the window repainting at full speed.
 - **`emoji`** (cargo feature `emoji`): colour emoji, which egui can't draw, as images from Noto Color

@@ -8,7 +8,7 @@
 //! Moving and resizing are handed to the compositor (`StartDrag`,
 //! `BeginResize`), so snapping and tiling behave as with a native frame.
 //!
-//! An app wires it up in six places:
+//! An app wires it up in six places, and a seventh if it takes drops:
 //!
 //! 1. [`viewport`] on the `ViewportBuilder`, to drop the system frame;
 //! 2. [`header_frame`] and [`TitleBar`] in the top panel;
@@ -17,8 +17,11 @@
 //!    desktop;
 //! 5. [`release_grab`] from `App::raw_input_hook`;
 //! 6. [`shadow::request`] from `App::ui`, with eframe's `Frame`, for the drop
-//!    shadow (the window draws its own frame, so nothing else gives it one).
+//!    shadow (the window draws its own frame, so nothing else gives it one);
+//! 7. optionally [`drops::receive`] from `App::ui`, to take text and files dragged
+//!    in from other apps on Wayland, which winit doesn't (`release_grab` hands them on).
 
+pub mod drops;
 pub mod shadow;
 
 use egui::{Color32, CursorIcon, Id, Order, ResizeDirection, Sense, Stroke, ViewportCommand, vec2};
@@ -115,6 +118,30 @@ impl FrameStyle {
             },
         }
     }
+}
+
+/// eframe's wgpu settings for a Patina app: the device asks for small
+/// memory blocks (`MemoryHints::MemoryUsage`). wgpu's default
+/// (`Performance`) takes CPU-writable memory 64 MiB at a time, and on an
+/// NVIDIA card without Resizable BAR that memory comes from BAR1, which is
+/// 256 MiB for the whole machine: four windows filled it, and the driver
+/// then fails its mappings and can hang the GPU (ADR-0040). A window's
+/// buffers are small, so the smaller blocks cost nothing here.
+///
+/// ```no_run
+/// let options = eframe::NativeOptions { wgpu_options: patina::frame::wgpu(), ..Default::default() };
+/// ```
+pub fn wgpu() -> egui_wgpu::WgpuConfiguration {
+    use egui_wgpu::{WgpuSetup, wgpu};
+    let mut config = egui_wgpu::WgpuConfiguration::default();
+    if let WgpuSetup::CreateNew(new) = &mut config.wgpu_setup {
+        let device = new.device_descriptor.clone();
+        new.device_descriptor = std::sync::Arc::new(move |adapter| wgpu::DeviceDescriptor {
+            memory_hints: wgpu::MemoryHints::MemoryUsage,
+            ..device(adapter)
+        });
+    }
+    config
 }
 
 /// Sets up the window for the app's own frame: no system decorations, and
@@ -395,7 +422,7 @@ impl<'a> TitleBar<'a> {
             let mut buttons = child(ui, row, egui::Layout::right_to_left(egui::Align::Center));
             buttons.spacing_mut().item_spacing.x = 4.0;
             if button(&mut buttons, &style.controls, Button::Close)
-                .on_hover_text("Close")
+                .on_hover_text(crate::fl!("window-close"))
                 .clicked()
             {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -403,9 +430,9 @@ impl<'a> TitleBar<'a> {
             if can_minimise_and_maximise() {
                 let max = maximized(&ctx);
                 let (kind, tip) = if max {
-                    (Button::Restore, "Restore")
+                    (Button::Restore, crate::fl!("window-restore"))
                 } else {
-                    (Button::Maximize, "Maximise")
+                    (Button::Maximize, crate::fl!("window-maximise"))
                 };
                 if button(&mut buttons, &style.controls, kind)
                     .on_hover_text(tip)
@@ -415,7 +442,7 @@ impl<'a> TitleBar<'a> {
                 }
                 if minimise
                     && button(&mut buttons, &style.controls, Button::Minimize)
-                        .on_hover_text("Minimise")
+                        .on_hover_text(crate::fl!("window-minimise"))
                         .clicked()
                 {
                     minimise_window(&ctx);
@@ -610,17 +637,21 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
     const GAP: f32 = 9.0;
     const INSET: f32 = 14.0;
     let can = can_minimise_and_maximise();
-    let lights: &[(Button, Color32, &str)] = &[
-        (Button::Close, Color32::from_rgb(0xff, 0x5f, 0x57), "Close"),
+    let lights: &[(Button, Color32, String)] = &[
+        (
+            Button::Close,
+            Color32::from_rgb(0xff, 0x5f, 0x57),
+            crate::fl!("window-close"),
+        ),
         (
             Button::Minimize,
             Color32::from_rgb(0xfe, 0xbc, 0x2e),
-            "Minimise",
+            crate::fl!("window-minimise"),
         ),
         (
             Button::Maximize,
             Color32::from_rgb(0x28, 0xc8, 0x40),
-            "Maximise",
+            crate::fl!("window-maximise"),
         ),
     ];
     let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
@@ -656,10 +687,10 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
         let resp = ui
             .interact(
                 rect.expand2(vec2(GAP / 2.0, 6.0)),
-                Id::new(("mac_light", *tip)),
+                Id::new(("mac_light", tip.as_str())),
                 Sense::click(),
             )
-            .on_hover_text(*tip);
+            .on_hover_text(tip.as_str());
         let fill = if !focused && !over {
             // A window that isn't in front greys its lights.
             Color32::from_gray(0x80)
@@ -720,19 +751,23 @@ fn mac_buttons(ui: &mut egui::Ui, row: egui::Rect, ctx: &egui::Context, minimise
 
 fn window_menu(ui: &mut egui::Ui, ctx: &egui::Context) {
     if can_minimise_and_maximise() {
-        if ui.button("Minimise").clicked() {
+        if ui.button(crate::fl!("window-minimise")).clicked() {
             minimise_window(ctx);
         }
         let max = maximized(ctx);
         if ui
-            .button(if max { "Restore" } else { "Maximise" })
+            .button(if max {
+                crate::fl!("window-restore")
+            } else {
+                crate::fl!("window-maximise")
+            })
             .clicked()
         {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(!max));
         }
         ui.separator();
     }
-    if ui.button("Close").clicked() {
+    if ui.button(crate::fl!("window-close")).clicked() {
         ctx.send_viewport_cmd(ViewportCommand::Close);
     }
 }
@@ -823,6 +858,7 @@ fn hand_to_compositor(ctx: &egui::Context, command: ViewportCommand) {
 /// next frame's input (see `hand_to_compositor`). Call from
 /// `App::raw_input_hook`.
 pub fn release_grab(ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+    drops::deliver(ctx, raw_input);
     let Some(pos) = ctx.data_mut(|d| d.remove_temp::<egui::Pos2>(grab_id())) else {
         return;
     };

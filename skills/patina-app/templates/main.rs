@@ -2,6 +2,9 @@
 
 mod app;
 
+// The wording in i18n/en-GB/APP_PKG.ftl, for patina::fl! (Patina's ADR-0037).
+patina::i18n!();
+
 fn main() -> eframe::Result {
     let custom_frame = true; // from the app's config: `!config.system_title_bar`
     let options = eframe::NativeOptions {
@@ -13,6 +16,8 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([560.0, 360.0]),
             custom_frame,
         ),
+        // Small GPU memory blocks (Patina's ADR-0040).
+        wgpu_options: patina::frame::wgpu(),
         ..Default::default()
     };
     eframe::run_native("APP_BIN", options, Box::new(|cc| Ok(Box::new(app::App::new(cc)))))

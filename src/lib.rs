@@ -13,20 +13,28 @@
 //! - [`ime`]: stops the input method keeping an idle window repainting.
 //! - [`menu`]: menus, their items 24 high, and context menus in that style.
 //! - [`dialog`]: a row of buttons the size of the title bar's.
+//! - [`i18n`]: the wording in Fluent files, and translations; `i18n!` and `fl!`.
 //! - [`kinetic`]: a touchpad flick keeps scrolling after the fingers lift.
 //! - [`open`]: opens files and folders in the desktop's apps, not the browser.
 //! - [`emoji`] (feature `emoji`): colour emoji, which egui can't draw, as
 //!   images from a bundled Noto Color Emoji.
+//! - [`fallback`] (feature `fallback`): characters the app's fonts lack,
+//!   drawn from the system's fonts.
 //! - [`markdown`] (feature `markdown`): markdown shown and edited as Notebook
 //!   does, read-only for documentation; source files highlighted.
+//! - [`webview`] (feature `webview`): a web page in a window, Chromium's engine drawn into
+//!   a texture, with the mouse and keyboard forwarded to it.
 
 pub mod appearance;
 pub mod dialog;
 #[cfg(feature = "emoji")]
 pub mod emoji;
+#[cfg(feature = "fallback")]
+pub mod fallback;
 pub mod frame;
 #[cfg(feature = "highlight")]
 pub mod highlight;
+pub mod i18n;
 pub mod ime;
 pub mod kinetic;
 #[cfg(feature = "markdown")]
@@ -36,6 +44,8 @@ pub mod open;
 pub mod skin;
 pub mod tabs;
 pub mod tree;
+#[cfg(feature = "webview")]
+pub mod webview;
 
 /// The egui Patina is built on, so apps use the same version.
 pub use egui;
