@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.20 — 2026-12-20
+
 ### Upgrading
 
 - Nothing has to change to build. To put the app's wording in a Fluent file (ADR-0037): add
