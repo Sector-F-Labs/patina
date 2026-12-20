@@ -36,6 +36,8 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `FolderTree::hidden(true)` lists files and folders whose names start with a dot, dimmed;
+  `.git` stays out (ADR-0042).
 - `patina::webview` (feature `webview`): a web page as a widget, Chromium's engine drawn into an
   egui texture with the mouse and keyboard forwarded to it, and links to other sites sent to the
   user's browser (ADR-0041). The gallery has a Web view section. Nothing to change in an app; one

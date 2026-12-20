@@ -6,7 +6,9 @@
 //! Call [`FolderTree::poll`] once a frame and [`FolderTree::show`] where the
 //! tree goes; `show` returns the folder the user clicked. With
 //! [`FolderTree::files`] on, each folder lists its files after its
-//! subfolders, and `show` returns a clicked file too (ADR-0029).
+//! subfolders, and `show` returns a clicked file too (ADR-0029). With
+//! [`FolderTree::hidden`] on, names starting with a dot are listed too, dimmed
+//! (ADR-0042).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -20,6 +22,8 @@ struct Item {
     path: PathBuf,
     name: String,
     folder: bool,
+    /// Its name starts with a dot: drawn dimmed.
+    hidden: bool,
 }
 
 /// A folder's entry as a [`Lister`] reports it.
@@ -29,8 +33,8 @@ pub struct Entry {
 }
 
 /// Lists a folder somewhere other than this machine's disk (ADR-0030): its
-/// entries in any order. The tree skips hidden ones, drops files unless
-/// [`FolderTree::files`] is on, and sorts. It runs on a worker thread.
+/// entries in any order. The tree skips hidden ones unless
+/// [`FolderTree::hidden`] is on, drops files unless [`FolderTree::files`] is on, and sorts. It runs on a worker thread.
 pub type Lister = Arc<dyn Fn(&Path) -> Result<Vec<Entry>, String> + Send + Sync>;
 
 enum Children {
@@ -98,6 +102,8 @@ pub struct FolderTree {
     reveal: Option<PathBuf>,
     /// Lists files as well as folders.
     files: bool,
+    /// Lists names starting with a dot too, `.git` aside.
+    hidden: bool,
     /// Where folders are listed from; this machine's disk if none.
     lister: Option<Lister>,
     /// What the filter box holds: only names containing it are shown.
@@ -149,6 +155,7 @@ impl FolderTree {
             rx,
             reveal: None,
             files: false,
+            hidden: false,
             lister: None,
             filter: String::new(),
             cursor: 0,
@@ -169,6 +176,13 @@ impl FolderTree {
     /// notes sidebar; `show` then returns clicked files too.
     pub fn files(mut self, on: bool) -> Self {
         self.files = on;
+        self
+    }
+
+    /// Lists files and folders whose names start with a dot, dimmed, as a project needs
+    /// (`.gitignore`, `.github`); `.git` itself stays out (ADR-0042). Off by default.
+    pub fn hidden(mut self, on: bool) -> Self {
+        self.hidden = on;
         self
     }
 
@@ -355,12 +369,12 @@ impl FolderTree {
         let tx = self.tx.clone();
         let ctx = ctx.clone();
         let path = path.to_path_buf();
-        let files = self.files;
+        let (files, hidden) = (self.files, self.hidden);
         let lister = self.lister.clone();
         std::thread::spawn(move || {
             let result = match lister {
-                Some(lister) => lister(&path).map(|entries| arrange(&path, entries, files)),
-                None => list(&path, files),
+                Some(lister) => lister(&path).map(|entries| arrange(&path, entries, files, hidden)),
+                None => list(&path, files, hidden),
             };
             let _ = tx.send(Listing { path, result });
             ctx.request_repaint();
@@ -527,8 +541,10 @@ impl FolderTree {
             let resp = ui
                 .vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
-                    let resp =
-                        ui.selectable_label(n == self.cursor, format!("{icon} {}", item.name));
+                    let resp = ui.selectable_label(
+                        n == self.cursor,
+                        dimmed(format!("{icon} {}", item.name), item.hidden),
+                    );
                     if let Some(dir) = dir.filter(|d| !d.as_os_str().is_empty()) {
                         let dir = format!("      {}", dir.display());
                         ui.label(egui::RichText::new(dir).weak().small());
@@ -641,7 +657,7 @@ impl FolderTree {
         }
         let is_current = path == current;
         let icon = if is_current { "\u{1F4C2}" } else { "\u{1F4C1}" };
-        let label = format!("{icon} {name}");
+        let label = dimmed(format!("{icon} {name}"), !is_root && name.starts_with('.'));
         let has_children =
             !matches!(self.children.get(path), Some(Children::Loaded(c)) if c.is_empty());
         self.rows.push(Row {
@@ -654,7 +670,7 @@ impl FolderTree {
 
         let header = |ui: &mut egui::Ui, drawn: &mut Drawn<'_>| {
             let resp = ui
-                .selectable_label(is_current || here, &label)
+                .selectable_label(is_current || here, label.clone())
                 .on_hover_text(path.display().to_string());
             if resp.clicked() {
                 drawn.clicked = Some(path.to_path_buf());
@@ -716,7 +732,7 @@ impl FolderTree {
                 ui.add_space(ui.spacing().icon_width + ui.spacing().icon_spacing);
                 ui.selectable_label(
                     item.path == current || here,
-                    format!("\u{1F4C4} {}", item.name),
+                    dimmed(format!("\u{1F4C4} {}", item.name), item.hidden),
                 )
                 .on_hover_text(item.path.display().to_string())
             })
@@ -774,8 +790,8 @@ fn fuzzy(name: &str, query: &str) -> Option<Rank> {
 }
 
 /// Subfolders of `dir`, then with `files` its files, each sorted
-/// case-insensitively, hidden ones skipped.
-fn list(dir: &Path, files: bool) -> Result<Vec<Item>, String> {
+/// case-insensitively, hidden ones skipped unless `hidden`.
+fn list(dir: &Path, files: bool, hidden: bool) -> Result<Vec<Item>, String> {
     let entries = std::fs::read_dir(dir).map_err(|e| match e.kind() {
         std::io::ErrorKind::PermissionDenied => "permission denied".to_string(),
         _ => e.to_string(),
@@ -793,23 +809,33 @@ fn list(dir: &Path, files: bool) -> Result<Vec<Item>, String> {
             Entry { name, folder }
         })
         .collect();
-    Ok(arrange(dir, entries, files))
+    Ok(arrange(dir, entries, files, hidden))
 }
 
-/// What a tree shows of `entries`: no hidden ones, files only with `files`,
-/// folders first, each sorted case-insensitively.
-fn arrange(dir: &Path, entries: Vec<Entry>, files: bool) -> Vec<Item> {
+/// What a tree shows of `entries`: hidden ones only with `hidden` (and never
+/// `.git`), files only with `files`, folders first, each sorted case-insensitively.
+fn arrange(dir: &Path, entries: Vec<Entry>, files: bool, hidden: bool) -> Vec<Item> {
     let mut out: Vec<Item> = entries
         .into_iter()
-        .filter(|entry| !entry.name.starts_with('.') && (entry.folder || files))
+        .filter(|entry| {
+            let dot = entry.name.starts_with('.');
+            (!dot || hidden && entry.name != ".git") && (entry.folder || files)
+        })
         .map(|Entry { name, folder }| Item {
             path: dir.join(&name),
+            hidden: name.starts_with('.'),
             name,
             folder,
         })
         .collect();
     out.sort_by_key(|item| (!item.folder, item.name.to_lowercase()));
     out
+}
+
+/// A row's text: dimmed for a name starting with a dot.
+fn dimmed(text: String, hidden: bool) -> egui::RichText {
+    let text = egui::RichText::new(text);
+    if hidden { text.weak() } else { text }
 }
 
 /// Makes the rows of this `ui` [`ROW`] apart, whatever the padding of buttons is.
@@ -998,7 +1024,7 @@ mod tests {
         }
         std::fs::write(dir.join("song.mp3"), b"").unwrap();
         let names = |files| -> Vec<String> {
-            list(&dir, files)
+            list(&dir, files, false)
                 .unwrap()
                 .into_iter()
                 .map(|item| item.name)
@@ -1011,6 +1037,25 @@ mod tests {
         assert_eq!(
             names(true),
             ["Alpha", "beta", "gamma", "Apple.rs", "song.mp3"]
+        );
+        // With hidden on, dotted names are listed and marked, `.git` still not.
+        std::fs::create_dir_all(dir.join(".git")).unwrap();
+        let shown: Vec<(String, bool)> = list(&dir, true, true)
+            .unwrap()
+            .into_iter()
+            .map(|item| (item.name, item.hidden))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                (".hidden".into(), true),
+                ("Alpha".into(), false),
+                ("beta".into(), false),
+                ("gamma".into(), false),
+                (".env".into(), true),
+                ("Apple.rs".into(), false),
+                ("song.mp3".into(), false),
+            ]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1043,7 +1088,7 @@ mod tests {
                     folder: e.folder,
                 })
                 .collect();
-            arrange(Path::new("/remote/p"), entries, files)
+            arrange(Path::new("/remote/p"), entries, files, false)
                 .into_iter()
                 .map(|item| item.path.to_string_lossy().into_owned())
                 .collect()
@@ -1305,7 +1350,7 @@ mod tests {
 
     #[test]
     fn unreadable_folder_is_an_error() {
-        assert!(list(Path::new("/definitely/not/here"), true).is_err());
+        assert!(list(Path::new("/definitely/not/here"), true, false).is_err());
     }
 
     #[test]

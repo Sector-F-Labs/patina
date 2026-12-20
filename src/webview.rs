@@ -518,7 +518,9 @@ impl WebView {
     /// Navigates the page to `url`. `false` when CEF hasn't made the page yet (it does so a
     /// moment after [`WebView::new`]): ask again on a later frame.
     pub fn load(&self, url: &str) -> bool {
-        let Some(frame) = browser().and_then(|b| b.main_frame()) else { return false };
+        let Some(frame) = browser().and_then(|b| b.main_frame()) else {
+            return false;
+        };
         frame.load_url(Some(&CefString::from(url)));
         true
     }
@@ -541,7 +543,11 @@ impl WebView {
             match &mut self.texture {
                 Some(t) => t.set(image, egui::TextureOptions::LINEAR),
                 None => {
-                    self.texture = Some(ctx.load_texture("patina-webview", image, egui::TextureOptions::LINEAR))
+                    self.texture = Some(ctx.load_texture(
+                        "patina-webview",
+                        image,
+                        egui::TextureOptions::LINEAR,
+                    ))
                 }
             }
         }
@@ -557,14 +563,16 @@ impl WebView {
             });
         }
         // The window's colour until the page's first frame: a view is never a hole in the window.
-        ui.painter().rect_filled(rect, self.corners, ui.visuals().panel_fill);
+        ui.painter()
+            .rect_filled(rect, self.corners, ui.visuals().panel_fill);
         if let Some(t) = &self.texture {
             // A textured rectangle, which epaint rounds as it does a fill; an image is square.
             ui.painter().add(
-                egui::epaint::RectShape::filled(rect, self.corners, egui::Color32::WHITE).with_texture(
-                    t.id(),
-                    egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
-                ),
+                egui::epaint::RectShape::filled(rect, self.corners, egui::Color32::WHITE)
+                    .with_texture(
+                        t.id(),
+                        egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)),
+                    ),
             );
         }
         let Some(host) = browser().and_then(|b| b.host()) else {
@@ -618,12 +626,20 @@ impl WebView {
                 egui::Event::PointerMoved(p) if response.hovered() || response.dragged() => {
                     host.send_mouse_move_event(Some(&at(p, &mods)), 0)
                 }
-                egui::Event::PointerGone => {
-                    host.send_mouse_move_event(Some(&MouseEvent { x: 0, y: 0, modifiers: 0 }), 1)
-                }
-                egui::Event::PointerButton { pos, button, pressed, modifiers }
-                    if rect.contains(pos) || !pressed =>
-                {
+                egui::Event::PointerGone => host.send_mouse_move_event(
+                    Some(&MouseEvent {
+                        x: 0,
+                        y: 0,
+                        modifiers: 0,
+                    }),
+                    1,
+                ),
+                egui::Event::PointerButton {
+                    pos,
+                    button,
+                    pressed,
+                    modifiers,
+                } if rect.contains(pos) || !pressed => {
                     // A click on the menu (or anything else drawn over the page) isn't the page's:
                     // it would clear the selection Copy is about to take.
                     if pressed {
@@ -642,12 +658,30 @@ impl WebView {
                     if pressed {
                         let again = self.click.0.elapsed() < Duration::from_millis(500)
                             && self.click.1.distance(pos) < 5.0;
-                        self.click = (Instant::now(), pos, if again { self.click.2 % 3 + 1 } else { 1 });
+                        self.click = (
+                            Instant::now(),
+                            pos,
+                            if again { self.click.2 % 3 + 1 } else { 1 },
+                        );
                     }
-                    host.send_mouse_click_event(Some(&at(pos, &modifiers)), kind, (!pressed) as i32, self.click.2);
+                    host.send_mouse_click_event(
+                        Some(&at(pos, &modifiers)),
+                        kind,
+                        (!pressed) as i32,
+                        self.click.2,
+                    );
                 }
-                egui::Event::MouseWheel { unit, delta, modifiers, .. } => {
-                    let k = if unit == egui::MouseWheelUnit::Line { 40.0 } else { 1.0 };
+                egui::Event::MouseWheel {
+                    unit,
+                    delta,
+                    modifiers,
+                    ..
+                } => {
+                    let k = if unit == egui::MouseWheelUnit::Line {
+                        40.0
+                    } else {
+                        1.0
+                    };
                     if let Some(p) = ctx.pointer_latest_pos().filter(|_| response.hovered()) {
                         host.send_mouse_wheel_event(
                             Some(&at(p, &modifiers)),
@@ -656,14 +690,23 @@ impl WebView {
                         );
                     }
                 }
-                egui::Event::Key { key, pressed, modifiers, .. } if keys => {
+                egui::Event::Key {
+                    key,
+                    pressed,
+                    modifiers,
+                    ..
+                } if keys => {
                     let code = key_code(key);
                     if code == 0 {
                         continue;
                     }
                     let down = KeyEvent {
                         size: std::mem::size_of::<sys::_cef_key_event_t>(),
-                        type_: if pressed { KeyEventType::RAWKEYDOWN } else { KeyEventType::KEYUP },
+                        type_: if pressed {
+                            KeyEventType::RAWKEYDOWN
+                        } else {
+                            KeyEventType::KEYUP
+                        },
                         modifiers: flags(&modifiers),
                         windows_key_code: code,
                         native_key_code: code,
@@ -717,9 +760,19 @@ impl WebView {
                 }
             };
             if menu.editable {
-                item(ui, !menu.selection.is_empty(), crate::fl!("edit-cut"), Pick::Cut);
+                item(
+                    ui,
+                    !menu.selection.is_empty(),
+                    crate::fl!("edit-cut"),
+                    Pick::Cut,
+                );
             }
-            item(ui, !menu.selection.is_empty(), crate::fl!("edit-copy"), Pick::Copy);
+            item(
+                ui,
+                !menu.selection.is_empty(),
+                crate::fl!("edit-copy"),
+                Pick::Copy,
+            );
             if menu.editable {
                 item(ui, true, crate::fl!("edit-paste"), Pick::Paste);
             }
@@ -798,9 +851,16 @@ fn flags(m: &egui::Modifiers) -> u32 {
 /// one is a hover to the page, so a drag that doesn't carry it selects nothing.
 fn buttons(i: &egui::InputState) -> u32 {
     use egui::PointerButton::*;
-    (if i.pointer.button_down(Primary) { 16 } else { 0 })
-        | (if i.pointer.button_down(Middle) { 32 } else { 0 })
-        | (if i.pointer.button_down(Secondary) { 64 } else { 0 })
+    (if i.pointer.button_down(Primary) {
+        16
+    } else {
+        0
+    }) | (if i.pointer.button_down(Middle) { 32 } else { 0 })
+        | (if i.pointer.button_down(Secondary) {
+            64
+        } else {
+            0
+        })
 }
 
 /// The Windows virtual-key code CEF wants for `key`, or 0 for one it has none for.
