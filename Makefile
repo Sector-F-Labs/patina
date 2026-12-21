@@ -26,8 +26,10 @@ check: test ## Run the tests and clippy, as before a release
 doc: ## Build the API docs and open them
 	cargo doc --no-deps --open
 
-# The docs screenshots, light and dark, with the tree rooted at this repo.
+# The docs screenshots, with the tree rooted at this repo: the README's, large and in Everforest Dark,
+# then light, dark and Dark Orange at the gallery's own size.
 screenshot: ## Regenerate the docs/gallery-*.png screenshots
+	PATINA_ROOT=$(CURDIR) PATINA_SIZE=1600x1000 PATINA_SKIN="Everforest Dark" PATINA_SCREENSHOT=docs/gallery-everforest.png cargo run --features markdown,emoji,fallback --example gallery
 	PATINA_ROOT=$(CURDIR) PATINA_SKIN=light PATINA_SCREENSHOT=docs/gallery-light.png cargo run --features markdown,emoji,fallback --example gallery
 	PATINA_ROOT=$(CURDIR) PATINA_SKIN=dark PATINA_SCREENSHOT=docs/gallery-dark.png cargo run --features markdown,emoji,fallback --example gallery
 	PATINA_ROOT=$(CURDIR) PATINA_SKIN="Dark Orange" PATINA_SCREENSHOT=docs/gallery-dark-orange.png cargo run --features markdown,emoji,fallback --example gallery

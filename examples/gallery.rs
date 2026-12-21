@@ -8,7 +8,8 @@
 //! With `PATINA_SCREENSHOT` set to a PNG path it saves a screenshot of its
 //! window there and quits (`make screenshot`). `PATINA_SKIN` picks the
 //! skin: `light`, `dark` or a skin's name. `PATINA_ROOT` sets the folder
-//! tree's root (default: home).
+//! tree's root (default: home). `PATINA_SIZE` (`1600x1000`) sets the
+//! window's size. At 1100 points wide or more the widgets are in two columns.
 
 use std::path::PathBuf;
 
@@ -30,7 +31,7 @@ fn main() -> eframe::Result {
             egui::ViewportBuilder::default()
                 .with_title("Patina Gallery")
                 .with_app_id("patina-gallery")
-                .with_inner_size([1000.0, 680.0])
+                .with_inner_size(window_size())
                 .with_min_inner_size([600.0, 400.0]),
             true,
         ),
@@ -206,7 +207,14 @@ impl Gallery {
             ],
             tab: 0,
             opened: 2,
-            tree: FolderTree::new(root.clone(), label),
+            // Files too, and names starting with a dot, dimmed; `src` open, if there is one.
+            tree: {
+                let mut tree = FolderTree::new(root.clone(), label)
+                    .files(true)
+                    .hidden(true);
+                tree.open_folders([root.join("src")]);
+                tree
+            },
             current: root,
             text: "Some text".into(),
             search: String::new(),
@@ -505,7 +513,33 @@ impl Gallery {
         }
     }
 
+    /// The first tab: in two columns when there's room, so one screen shows most of it.
     fn widgets(&mut self, ui: &mut egui::Ui) {
+        if ui.available_width() >= 1100.0 {
+            ui.columns(2, |cols| {
+                let [left, right] = cols else { unreachable!() };
+                // Top-down, not justified: justified, a column spreads a paragraph's words out.
+                let layout = egui::Layout::top_down(egui::Align::Min);
+                left.with_layout(layout, |ui| {
+                    self.controls(ui);
+                    self.code(ui);
+                });
+                right.with_layout(layout, |ui| {
+                    self.pills(ui);
+                    self.document(ui);
+                });
+            });
+        } else {
+            self.controls(ui);
+            ui.add_space(16.0);
+            self.pills(ui);
+            self.code(ui);
+            self.document(ui);
+        }
+    }
+
+    /// Stock egui widgets and Patina's small ones, in a grid, and where the folder tree is.
+    fn controls(&mut self, ui: &mut egui::Ui) {
         ui.heading("Widgets");
         ui.label("Stock egui widgets in the active visuals; a skin restyles all of these.");
         ui.add_space(8.0);
@@ -623,13 +657,15 @@ impl Gallery {
                 }
             });
         ui.add_space(16.0);
-        self.pills(ui);
-        ui.add_space(16.0);
         ui.heading("Folder tree");
         ui.label(format!(
             "In the sidebar, with its filter box and a right-click menu. Selected: {}",
             self.current.display()
         ));
+    }
+
+    /// patina::highlight (`--features markdown` brings it).
+    fn code(&mut self, ui: &mut egui::Ui) {
         #[cfg(feature = "highlight")]
         {
             ui.add_space(16.0);
@@ -644,8 +680,16 @@ impl Gallery {
                 Some("Rust"),
                 &font,
             );
-            egui::Frame::group(ui.style()).show(ui, |ui| ui.label(job));
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend))
+            });
         }
+        #[cfg(not(feature = "highlight"))]
+        let _ = ui;
+    }
+
+    /// patina::markdown (`--features markdown`).
+    fn document(&mut self, ui: &mut egui::Ui) {
         #[cfg(feature = "markdown")]
         {
             ui.add_space(16.0);
@@ -659,10 +703,12 @@ impl Gallery {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
             }
         }
+        #[cfg(not(feature = "markdown"))]
+        let _ = ui;
     }
 
     /// patina::pill: big rounded fields, the password one with its send button, and the buttons
-    /// that go with them; then a field in a password dialog, smaller, with the dialog's buttons.
+    /// that go with them; then a password dialog: the field at its width and a cross to cancel.
     fn pills(&mut self, ui: &mut egui::Ui) {
         use patina::pill::{self, Look, Tone};
         ui.heading("Pills");
@@ -717,7 +763,7 @@ impl Gallery {
             send = Some(1);
         }
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let ready = !self.pills[0].text.is_empty();
             if pill::button(ui, "Continue", pill::SIZE, Look::Accent, ready).clicked() && ready {
                 self.status = Some(Status::info(format!("Continue as {}", self.pills[0].text)));
@@ -866,6 +912,17 @@ impl Gallery {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }
     }
+}
+
+/// The window's size: 1000×680, or `PATINA_SIZE` (`1600x1000`) for a screenshot.
+fn window_size() -> [f32; 2] {
+    std::env::var("PATINA_SIZE")
+        .ok()
+        .and_then(|s| {
+            let (w, h) = s.split_once('x')?;
+            Some([w.parse().ok()?, h.parse().ok()?])
+        })
+        .unwrap_or([1000.0, 680.0])
 }
 
 /// The gallery's skins folder is `~/.config/patina-gallery/skins`.
