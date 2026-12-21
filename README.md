@@ -55,6 +55,9 @@ Patina re-exports `egui`, and an app has to use the same egui version.
   [ADR-0037](docs/adr/0037-wording-lives-in-fluent-files.md).
 - **`ime`**: `drop_repeated_preedits`, for `App::raw_input_hook`. Without it, a focused text field
   on GNOME's Wayland keeps the window repainting at full speed.
+- **`dropdown`**: a drop-down a button's height, so it lines up beside buttons and labels, its list
+  in the menus' style: `Dropdown` for any list, `dropdown::choose` for a choice of names. See
+  [ADR-0044](docs/adr/0044-a-drop-down-of-patina-s-own.md).
 - **`pill`**: for a screen of a few big controls, a login or a setup's steps: `pill::Field`, a
   46 px rounded input with dots for a password and no undo history to keep copies of one;
   `pill::send`, the round arrow at its end, a spinner while busy; and `pill::button`, a button its

@@ -137,6 +137,9 @@ struct Gallery {
     value: f32,
     checked: bool,
     choice: usize,
+    /// The drop-downs: a device, from a list with a default first, and a channel.
+    device: Option<usize>,
+    channel: usize,
     /// The Markdown section: a read-only document (`--features markdown`).
     #[cfg(feature = "markdown")]
     markdown: patina::markdown::Editor,
@@ -218,6 +221,8 @@ impl Gallery {
             value: 0.4,
             checked: true,
             choice: 0,
+            device: None,
+            channel: 0,
             #[cfg(feature = "markdown")]
             markdown,
             #[cfg(feature = "webview")]
@@ -564,6 +569,34 @@ impl Gallery {
                     for (i, label) in ["One", "Two", "Three"].iter().enumerate() {
                         ui.selectable_value(&mut self.choice, i, *label);
                     }
+                });
+                ui.end_row();
+                ui.label("Drop-down");
+                ui.horizontal(|ui| {
+                    const DEVICES: [&str; 2] = [
+                        "Built-in Audio Analog Stereo",
+                        "USB Audio Interface with a very long name",
+                    ];
+                    let text = self.device.map_or("System Default", |d| DEVICES[d]);
+                    patina::dropdown::Dropdown::new("device", text)
+                        .width(240.0)
+                        .show(ui, |ui| {
+                            if ui
+                                .selectable_label(self.device.is_none(), "System Default")
+                                .clicked()
+                            {
+                                self.device = None;
+                            }
+                            ui.separator();
+                            for (i, name) in DEVICES.iter().enumerate() {
+                                if ui.selectable_label(self.device == Some(i), *name).clicked() {
+                                    self.device = Some(i);
+                                }
+                            }
+                        });
+                    patina::dropdown::choose(ui, "channel", &mut self.channel, &["Ch 1", "Ch 2"])
+                        .on_hover_text("The input channel");
+                    let _ = ui.button("Refresh");
                 });
                 ui.end_row();
                 ui.label("Progress");

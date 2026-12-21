@@ -13,6 +13,13 @@ is added there in the same commit (ADR-0025).
 
 ### Added
 
+- `patina::dropdown`: a drop-down a button's height, which lines up in a row of buttons and labels
+  as egui's `ComboBox` doesn't under a skin's padding, with its list in the menus' style and never
+  wrapping a long name: `Dropdown::new(id, text).width(w).show(ui, ...)`, and
+  `dropdown::choose(ui, id, &mut index, &names)` for a choice of names (ADR-0044). Nothing to
+  change in an app; one that worked around `ComboBox` sitting low can use this instead. The
+  gallery has a Drop-down row.
+
 - `patina::pill`: a large rounded input that keeps no copies of a password (`pill::Field`), the
   round button that sends it (`pill::send`) and buttons as big as it (`pill::button`, in the
   accent or the error colour), from the Sector F Linux greeter and installer, for a login or a
