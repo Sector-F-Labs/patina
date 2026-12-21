@@ -11,6 +11,20 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- **Ink**, a built-in high-contrast monochrome skin for e-ink displays: white with black outlines,
+  no greys and no colour, a white title bar, square corners and no shadows.
+- `monochrome = true` in a skin draws highlighted code in the text colour, keeping its italics
+  and underlines (Ink sets it).
+- `controls.track` in skins: the slider rail's colour, for skins whose surface is the page colour
+  (Ink uses it).
+
+### Changed
+
+- A shown tab whose panel colour is the same as its bar's is drawn in the selection colours (the
+  accent, with the accent's text), so it shows on a skin with a white bar and white panels.
+
 ## 0.1.21 — 2026-12-21
 
 ### Added
@@ -350,8 +364,6 @@ is added there in the same commit (ADR-0025).
 - `FolderTree::files(true)`: the tree lists each folder's files after its subfolders, and `show`
   returns a clicked file as well as a clicked folder (ADR-0029).
 - **Everforest Dark**, a built-in skin in the Everforest palette.
-- **E-Ink**, a built-in high-contrast monochrome skin for e-ink displays: white with black outlines, no greys, a white title bar. A shown tab with the same fill as its bar is now ringed in a thick border, so it shows on any such skin.
-- `controls.track` in skins: the slider rail's colour, for skins whose surface is the page colour (E-Ink uses it).
 
 ## 0.1.12 — 2026-10-25
 

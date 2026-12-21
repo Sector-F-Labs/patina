@@ -154,9 +154,11 @@ pub fn layout_job(
     struct Kept {
         highlighter: Highlighter,
         /// The last job, and what it was made from.
-        job: Option<((u64, u32, Color32), LayoutJob)>,
+        job: Option<((u64, u32, Color32, bool), LayoutJob)>,
     }
     let (dark, plain) = (ui.visuals().dark_mode, ui.visuals().text_color());
+    // A monochrome skin's code is all in the text colour.
+    let colours = !crate::skin::monochrome(ui.ctx());
     let language = language.map(str::to_string);
     let (job, pending) = ui.ctx().data_mut(|d| {
         let kept = d.get_temp_mut_or_insert_with(id.with("highlight"), || Kept {
@@ -167,11 +169,11 @@ pub fn layout_job(
         h.set(language, dark);
         h.update(text);
         h.advance(Duration::from_millis(4));
-        let key = (h.generation(), font.size.to_bits(), plain);
+        let key = (h.generation(), font.size.to_bits(), plain, colours);
         let job = match &kept.job {
             Some((k, job)) if *k == key => job.clone(),
             _ => {
-                let job = h.job(font, plain);
+                let job = h.job_coloured(font, plain, colours);
                 kept.job = Some((key, job.clone()));
                 job
             }
@@ -442,12 +444,17 @@ impl Highlighter {
     /// The text as a layout job: coloured lines in their colours, the rest
     /// in `plain`.
     pub fn job(&self, font: &FontId, plain: Color32) -> LayoutJob {
+        self.job_coloured(font, plain, true)
+    }
+
+    /// [`Self::job`], with every span in `plain` unless `colours`.
+    fn job_coloured(&self, font: &FontId, plain: Color32, colours: bool) -> LayoutJob {
         let mut job = LayoutJob {
             text: self.text.clone(),
             ..Default::default()
         };
         let format = |color: Option<Color32>, italic: bool, underline: bool| {
-            let color = color.unwrap_or(plain);
+            let color = color.filter(|_| colours).unwrap_or(plain);
             TextFormat {
                 font_id: font.clone(),
                 color,

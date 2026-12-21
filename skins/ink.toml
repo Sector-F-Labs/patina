@@ -1,15 +1,17 @@
-# E-Ink: high-contrast monochrome, for e-ink and other low-refresh displays.
-# Only white and black: no greys, no tints, no shadows. Things are white with a
-# black outline, not grey, and the title bar is white, with the shown tab
-# ringed in black. Built into Patina, so every Patina app
-# offers it. See docs/skinning.md for the format.
+# Ink: high-contrast monochrome, for e-ink and other low-refresh displays.
+# Only white and black: no greys, no tints, no shadows, and code in plain
+# black. Things are white with a black outline, not grey, and big areas stay
+# white; black is kept for small marks of what is chosen: the shown tab,
+# selection, a pressed or primary button. Built into Patina, so every Patina
+# app offers it. See docs/skinning.md for the format.
 
 format = 1
-name = "E-Ink"
+name = "Ink"
 author = "Divan"
 base = "light"
 corner_radius = 0
 shadows = false
+monochrome = true         # code in the text colour, not its language's colours
 
 [colors]
 background = "#FFFFFF"    # paper
@@ -22,7 +24,7 @@ text_weak = "#000000"     # muted text, placeholders
 accent = "#000000"        # selection, slider fill, active toggles
 accent_text = "#FFFFFF"   # white text on the black accent
 link = "#000000"          # links, current item (underlined by egui)
-warning = "#000000"       # no colour on e-ink
+warning = "#000000"       # no colour on e-ink displays
 error = "#000000"
 
 [controls]
