@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.23 — 2026-12-21
+
 ### Added
 
 - **Pane tabs**, `patina::pane_tabs`: a bar of tabs at the top of one pane of the window, switching
