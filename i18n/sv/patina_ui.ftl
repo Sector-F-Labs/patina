@@ -28,6 +28,21 @@ pane-tab-close-left = Stäng till vänster
 pane-swap = Byt plats
 pane-move-here = Flytta hit
 
+## Färgväljaren
+
+color-pick = Välj färg
+color-square = Mättnad och ljushet
+color-hue = Nyans
+color-saturation = Mättnad
+color-value = Ljushet
+color-red = Röd
+color-green = Grön
+color-blue = Blå
+color-cyan = Cyan
+color-magenta = Magenta
+color-yellow = Gul
+color-black = Svart
+
 ## Mappträdet
 
 tree-filter-hint = Filtrera filer

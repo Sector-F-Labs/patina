@@ -76,6 +76,7 @@ mechanics of adding one. Patina apps should keep ADRs the same way
 | [0032](0032-dialog-buttons-are-the-title-bar-s-size.md) | Dialog buttons are the title bar's size: `patina::dialog` | Accepted |
 | [0040](0040-apps-ask-wgpu-for-small-memory-blocks.md) | Apps ask wgpu for small memory blocks: `frame::wgpu` | Accepted |
 | [0041](0041-a-web-page-is-a-widget-chromium-drawn-into-a-texture.md) | A web page is a widget: Chromium's engine (CEF) drawn into a texture, `patina::webview` | Accepted |
+| [0047](0047-a-compact-colour-picker-with-hex.md) | A colour picker of Patina's own, compact, with hex, RGB, HSV and CMYK: `patina::color` | Proposed |
 | [0046](0046-a-pane-area-of-tiled-panes-with-pane-tabs.md) | A pane area: tiled panes with pane tabs, split, resized and dragged by the rule of thirds: `patina::panes` | Proposed |
 | [0045](0045-pane-tabs-switch-what-one-pane-shows.md) | Pane tabs: a bar of tabs at the top of a pane, switching what it shows, apart from the title bar's window tabs: `patina::pane_tabs` | Proposed |
 | [0044](0044-a-drop-down-of-patina-s-own.md) | A drop-down of Patina's own, a button's height, its list a menu: `patina::dropdown` | Accepted |

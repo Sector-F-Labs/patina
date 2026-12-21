@@ -90,6 +90,7 @@ Patina covers the shared desktop pieces and several substantial widgets. The gal
 | `appearance` |  | Follows the desktop's light or dark setting through the XDG portal. |
 | `dialog` |  | Title-bar-sized buttons and text inputs, accent-coloured primary action and shortcut hints. |
 | `dropdown` |  | A button-height drop-down that lines up with adjacent controls and uses the menu style. [ADR-0044](docs/adr/0044-a-drop-down-of-patina-s-own.md) |
+| `color` |  | A compact colour picker with hex, RGB, HSV and CMYK fields, inline or opened from a swatch. [ADR-0047](docs/adr/0047-a-compact-colour-picker-with-hex.md) |
 | `pill` |  | Large rounded inputs and buttons for login, setup and password flows; password input keeps no copies of the password. [ADR-0043](docs/adr/0043-pills-are-a-large-input-and-buttons-for-few-controls.md) |
 | `tree` |  | A sidebar folder tree with optional files and dotfiles, filtering and per-row context menus. Folder listing runs on worker threads so slow shares do not freeze the window. |
 | `markdown` | `markdown` | In-place or read-only rendered Markdown, with tables, highlighted code and images. [ADR-0015](docs/adr/0015-markdown-from-notebook.md) |

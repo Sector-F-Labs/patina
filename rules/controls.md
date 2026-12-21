@@ -17,6 +17,9 @@
   ([ADR-0034](../docs/adr/0034-text-inputs-are-a-buttons-size.md)).
 - **A choice from a list is `patina::dropdown`,** a button's height, its list in the menu style
   ([ADR-0044](../docs/adr/0044-a-drop-down-of-patina-s-own.md)).
+- **A colour is picked with `patina::color`,** not egui's picker, which has no hex: `color::button`,
+  a swatch that opens it, or `color::picker` in a sidebar or dialog
+  ([ADR-0047](../docs/adr/0047-a-compact-colour-picker-with-hex.md)).
 - **A screen of a few big controls uses pills:** a login, a lock screen, a setup's steps, a
   password dialog. `patina::pill`'s fields and buttons are 46 px high and round-ended; everywhere
   else controls stay 24 px. A password dialog is a field, its send button and `pill::close`, with

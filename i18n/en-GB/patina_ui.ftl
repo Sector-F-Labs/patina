@@ -28,6 +28,21 @@ pane-tab-close-left = Close to the Left
 pane-swap = Swap
 pane-move-here = Move here
 
+## The colour picker
+
+color-pick = Pick a colour
+color-square = Saturation and value
+color-hue = Hue
+color-saturation = Saturation
+color-value = Value
+color-red = Red
+color-green = Green
+color-blue = Blue
+color-cyan = Cyan
+color-magenta = Magenta
+color-yellow = Yellow
+color-black = Black
+
 ## The folder tree
 
 tree-filter-hint = Filter files
