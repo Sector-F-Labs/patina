@@ -1,7 +1,8 @@
 # Tabs
 
-Implemented by `patina::tabs` (window tabs) and `patina::pane_tabs` (pane tabs,
-[ADR-0045](../docs/adr/0045-pane-tabs-switch-what-one-pane-shows.md)).
+Implemented by `patina::tabs` (window tabs), `patina::pane_tabs` (pane tabs,
+[ADR-0045](../docs/adr/0045-pane-tabs-switch-what-one-pane-shows.md)) and `patina::panes` (the pane
+area, [ADR-0046](../docs/adr/0046-a-pane-area-of-tiled-panes-with-pane-tabs.md)).
 
 ## Which tabs
 
@@ -56,3 +57,19 @@ Implemented by `patina::tabs` (window tabs) and `patina::pane_tabs` (pane tabs,
   or the pane, and a menu on the empty part are the app's, on those responses.
 - **A tab's menu** has the app's items first (`.tab_menu`, as Split Right), then Patina's close
   items. `.close_hints` gives each cross its hover text, with the key if there is one.
+
+## The pane area
+
+- **A professional app's body is a pane area** (`patina::panes`): panes the user splits, resizes
+  and drags about, each with pane tabs, as Programmer's editor and Blender's or an image editor's
+  workspace. One `Panes` per window tab: each project has its own layout.
+- **`PaneArea::begin`, each pane, `PaneArea::end`.** Draw each pane in `pane_ui` with its
+  `PaneTabs`; on a tab's `drag_started` call `drag_tab`, on the bar's call `drag_pane`. `end` moves
+  them by the rule of thirds: an edge third puts it on that side, the middle joins the tabs or
+  swaps the panes.
+- **The active pane** is the one the keyboard, menus and find mean; it has the accent border when
+  there are several. A press makes a pane active (`PaneAreaResponse::activated`).
+- **Keep the layout** with what the window tab holds, as `Panes::entry`, and bring it back with
+  `Panes::restore`.
+- **An app of one thing at a time** (a terminal of panes, a viewer) needn't use it: Teleprinter's
+  panes are its own.

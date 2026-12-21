@@ -46,6 +46,7 @@ pub mod markdown;
 pub mod menu;
 pub mod open;
 pub mod pane_tabs;
+pub mod panes;
 pub mod pill;
 pub mod skin;
 pub mod tabs;
