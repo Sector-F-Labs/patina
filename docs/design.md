@@ -116,6 +116,9 @@ Implemented by `patina::frame`.
   ([ADR-0032](adr/0032-dialog-buttons-are-the-title-bar-s-size.md)): 10 px either side of the
   text, 5 above and below, 24 px high, 8 apart. Call `patina::dialog::buttons(ui)` first inside the
   row, right-align it, and make the button Enter presses `patina::dialog::primary`, rightmost.
+- **A screen of a few big controls uses pills** ([ADR-0043](adr/0043-pills-are-a-large-input-and-buttons-for-few-controls.md)):
+  a login, a lock screen, a setup's steps, a password dialog. `patina::pill`'s fields and buttons
+  are 46 px high and round-ended; everywhere else controls stay 24 px.
 - **Menus are egui's own size** ([ADR-0023](adr/0023-menus-are-egui-s-own-size.md)): 18 px an
   item, 3 px apart, as Teleprinter's menu bar. Open a context menu with
   `patina::menu::context(&response, ...)`, and draw any other menu with `patina::menu::style`, so

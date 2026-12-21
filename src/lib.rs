@@ -13,6 +13,9 @@
 //! - [`ime`]: stops the input method keeping an idle window repainting.
 //! - [`menu`]: menus, their items 24 high, and context menus in that style.
 //! - [`dialog`]: a row of buttons the size of the title bar's.
+//! - [`dropdown`]: a drop-down a button's height, its list in the menus' style.
+//! - [`pill`]: a large rounded input, safe for passwords, and buttons its size, for a login or
+//!   a setup's steps.
 //! - [`i18n`]: the wording in Fluent files, and translations; `i18n!` and `fl!`.
 //! - [`kinetic`]: a touchpad flick keeps scrolling after the fingers lift.
 //! - [`open`]: opens files and folders in the desktop's apps, not the browser.
@@ -27,6 +30,7 @@
 
 pub mod appearance;
 pub mod dialog;
+pub mod dropdown;
 #[cfg(feature = "emoji")]
 pub mod emoji;
 #[cfg(feature = "fallback")]
@@ -41,6 +45,7 @@ pub mod kinetic;
 pub mod markdown;
 pub mod menu;
 pub mod open;
+pub mod pill;
 pub mod skin;
 pub mod tabs;
 pub mod tree;

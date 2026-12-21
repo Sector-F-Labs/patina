@@ -8,7 +8,7 @@ You can skin each app completely differently. What they share is how they behave
 frame, one skin format and one set of rules. It's unity in variety, the way a terrace of
 identical houses painted in different colours is beautiful: the structure stays, the skin varies. See [docs/design.md](docs/design.md).
 
-![The Patina gallery](docs/gallery-dark.png)
+![The Patina gallery](docs/gallery-everforest.png)
 
 ## Use
 
@@ -36,40 +36,34 @@ Patina re-exports `egui`, and an app has to use the same egui version.
 
 ## Components
 
-- **`frame`**: the app's own window frame, with a header bar, minimise/maximise/close buttons, resize
-  edges and rounded corners. Moving and resizing go to the compositor.
-- **`appearance`**: follows the desktop's light/dark setting through the XDG portal.
-- **`skin`**: skins in the suite format, which every app reads, with app sections, a skins
-  folder per app (`skin::app_dir`) and the built-ins Dark Orange, Calendar, Notebook and Steam Classic. See [docs/skinning.md](docs/skinning.md).
-- **`tabs`**: tabs in the title bar after the menus, in place of the window title: each square and the
-  bar's full height, the shown one joined to the panel below, with a close cross on hover and `+` (each optional: `closable`, `new_tab`), and
-  Ctrl+T, Ctrl+W (Ctrl+Shift+T and W in a terminal, `terminal_keys`), Ctrl+PageUp/PageDown and Alt+1 to Alt+9. The app owns the tabs and applies the
-  `TabAction`s. Tabs can be dragged into another order (`movable`), and some can be launchers,
-  faded icons for something not open (`launchers`).
-- **`tree`**: a sidebar folder tree that lists folders, and with `files(true)` their files, on
-  worker threads, so slow network shares never block the UI.
-- **`i18n`**: the words an app shows, in Fluent files beside its code (`i18n/en-GB/<package>.ftl`),
-  translated by adding a folder per language. `patina::i18n!()` loads them in the desktop's
-  language and `patina::fl!("id")` looks one up, checked against the English file when it
-  compiles. Patina's own frame, tabs, tree and markdown editor use it. See
-  [ADR-0037](docs/adr/0037-wording-lives-in-fluent-files.md).
-- **`ime`**: `drop_repeated_preedits`, for `App::raw_input_hook`. Without it, a focused text field
-  on GNOME's Wayland keeps the window repainting at full speed.
-- **`emoji`** (cargo feature `emoji`): colour emoji, which egui can't draw, as images from Noto Color
-  Emoji: `emoji::label(ui, text)` for text with emoji in it, `emoji::runs` and `emoji::paint` for a
-  widget that lays its own text out. The 10 MB font is not in this crate (crates.io's size limit):
-  give it a Noto Color Emoji (CBDT build) once at start-up, with `emoji::install(bytes)` or
-  `emoji::install_file(path)`: yours, bundled or chosen by the user. Patina doesn't look for one.
-  (Sector F's apps use the `patina-emoji-font` git crate.) See
-  [ADR-0031](docs/adr/0031-colour-emoji-from-teleprinter.md).
-- **`markdown`** (cargo feature `markdown`): markdown shown as Notebook shows it, with no syntax
-  on screen: an `Editor` that edits in place or, read-only, only shows, selects and hands clicked
-  links to the app; tables, highlighted code and images; and `embeds::code_file` for a whole
-  source file. Call `markdown::install` once for its fonts and image loaders. See
-  [ADR-0015](docs/adr/0015-markdown-from-notebook.md).
-- **`open`**: `open::path` opens a file or folder in the desktop's app for it (`xdg-open` on
-  Linux), so "Open skins folder" lands in the file manager. egui's `open_url` would send a
-  `file://` URL to the web browser.
+egui has no web view; Patina has one. `patina::webview` puts a real web page in an egui window:
+Chromium's engine (CEF) draws it offscreen into a texture, and the mouse and keyboard are forwarded
+to it, with selection, the clipboard and a right-click menu. The window stays the app's own, with
+Patina's frame, so a web app can sit in a tab beside native ones. See
+[ADR-0041](docs/adr/0041-a-web-page-is-a-widget-chromium-drawn-into-a-texture.md).
+
+| Module | Feature | What it is |
+| :-- | :-- | :-- |
+| `webview` | `webview` | A web page as a widget: Chromium drawn into an egui texture, input forwarded, links to other sites sent to the browser. The app ships `libcef.so` beside its binary. [ADR-0041](docs/adr/0041-a-web-page-is-a-widget-chromium-drawn-into-a-texture.md) |
+| `frame` | | The app's own window frame: a header bar, minimise, maximise and close, resize edges and rounded corners, with moving and resizing left to the compositor. |
+| `tabs` | | Tabs in the title bar in place of the window title, with Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown and Alt+1–9. They can be closable, movable, launchers, busy or icons. The app owns them and applies the `TabAction`s. |
+| `menu` | | Menus as data (`Menus`, `Entry`): shortcuts, checks, radios and submenus, drawn in the title bar, or on macOS in the menu bar. `menu::context` opens a context menu in the same style. [ADR-0036](docs/adr/0036-menus-are-data-drawn-by-the-platform.md) |
+| `skin` | | Skins in one format every app reads, with app sections and a skins folder per app. Built in: Default, Adwaita, Catppuccin Mocha, Dark Orange, Everforest Dark, Rosé Pine Dawn and Steam Classic. See [docs/skinning.md](docs/skinning.md). |
+| `appearance` | | Follows the desktop's light or dark setting through the XDG portal. |
+| `dialog` | | Buttons and text inputs a title bar button's size (24 px), a primary button in the accent, and a shortcut hint shown in an empty input. |
+| `dropdown` | | A drop-down a button's height, which lines up with the buttons and labels beside it, its list in the menus' style. [ADR-0044](docs/adr/0044-a-drop-down-of-patina-s-own.md) |
+| `pill` | | For a login, a setup's steps or a password dialog: a 46 px rounded input that keeps no copies of a password, its round send button, pill buttons, a round close cross, and the shake for a refused password. [ADR-0043](docs/adr/0043-pills-are-a-large-input-and-buttons-for-few-controls.md) |
+| `tree` | | A sidebar folder tree, with files and dotfiles if asked for, a filter box and a right-click menu per row. It lists folders on worker threads, so a slow network share never blocks the window. |
+| `markdown` | `markdown` | Markdown shown as Notebook shows it, with no syntax on screen: an `Editor` that edits in place or, read-only, only shows. Tables, highlighted code and images. [ADR-0015](docs/adr/0015-markdown-from-notebook.md) |
+| `highlight` | `highlight` | Syntax highlighting a line at a time, kept between edits, so a long file never stalls typing; `layout_job` for a block of code. [ADR-0027](docs/adr/0027-one-highlighter-for-every-app.md) |
+| `emoji` | `emoji` | Colour emoji, which egui can't draw, as images from Noto Color Emoji. The app brings the 10 MB font (`patina-emoji-font` from git). [ADR-0031](docs/adr/0031-colour-emoji-from-teleprinter.md) |
+| `fallback` | `fallback` | Characters the app's fonts lack (runes, Georgian, Amharic, CJK…) drawn from the system's fonts. [ADR-0038](docs/adr/0038-characters-the-app-s-fonts-lack-come-from-the-system-s.md) |
+| `i18n` | | The app's words in Fluent files, in the desktop's language: `i18n!()` loads them and `fl!("id")` looks one up, checked when it compiles. [ADR-0037](docs/adr/0037-wording-lives-in-fluent-files.md) |
+| `kinetic` | | A touchpad flick keeps scrolling after the fingers lift, as on macOS. [ADR-0019](docs/adr/0019-kinetic-scrolling-on-a-touchpad.md) |
+| `ime` | | Stops an idle input method keeping the window repainting at full speed on GNOME's Wayland. |
+| `open` | | Opens a file or folder in the desktop's app for it, and a link in the user's browser. |
+
+The gallery (`make gallery`) shows every one of them; the web view has a tab of its own.
 
 Known problems and what's understood about them are in [docs/known-issues.md](docs/known-issues.md).
 Traps any egui app can fall into, such as burning a core while idle, are in
