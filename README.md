@@ -1,14 +1,86 @@
 # Patina
 
-Patina is the shared window frame, components and design language of a family of
-[egui](https://github.com/emilk/egui) desktop apps. [Photograph](https://github.com/divanvisagie/Photograph)
-and [UnAmp](https://github.com/divanvisagie/UnAmp) are the first.
+Patina is a Rust UI library for [egui](https://github.com/emilk/egui) desktop apps. It is also a
+new idea of what a framework is, now that coding agents write much of our code.
 
-You can skin each app completely differently. What they share is how they behave: one window
-frame, one skin format and one set of rules. It's unity in variety, the way a terrace of
-identical houses painted in different colours is beautiful: the structure stays, the skin varies. See [docs/design.md](docs/design.md).
+The library gives you a window frame, a skin format and a set of components. The framework, that
+is, the conventions for how to make an app from them, is not in the code. It is plain text that
+a coding agent reads.
+
+**The library gives the parts. The agent instructions give the framework.**
 
 ![The Patina gallery](docs/gallery-everforest.png)
+
+## Why the framework is not in the code
+
+A framework gives you conventions, and conventions make apps consistent. In the past, the only
+way to make developers follow conventions was to put them in the code. The framework set the
+shape of your app, and the code did not let you change that shape.
+
+This works until your app needs something the author did not think of. Then the conventions are
+walls. To get out of them, you must fight the framework, and that is difficult.
+
+Coding agents change this. An agent can read conventions in plain text and follow them, so the
+code does not have to enforce them. Plain text is a guideline, not a wall. When your app has a
+case that the guidelines do not cover, the agent does what the case needs. The library does not
+stop it.
+
+Patina uses this. The code has only the parts: a window frame, tabs, menus, skins, a folder
+tree, a markdown editor and a web view. They are normal Rust APIs, and you can call them
+directly.
+
+The conventions are in three places:
+
+- [docs/design.md](docs/design.md) tells where each part goes and how it behaves.
+- The [ADRs](docs/adr/README.md) tell why each decision was made.
+- The agent skill in [`skills/patina-app`](skills/patina-app/SKILL.md) tells an agent how to
+  build an app.
+
+An agent that follows them makes an app that fits with the other Patina apps. If your app has a
+good reason to do something different, it can.
+
+## Made for agents
+
+Coding agents now write many desktop apps. Often the agent chooses the UI library. We want
+Patina to be a good choice.
+
+From the repository, an agent can learn:
+
+- which components there are and how they behave;
+- which conventions to follow;
+- when to use a component, and when not to;
+- when to do something different.
+
+Each part is small and has documentation. Each important decision has an ADR that gives the
+reason for it. The skill has templates that compile.
+
+The reasons are important. For example, the right side of the title bar holds the actions that
+make the app's output. An agent that knows this reason can decide what goes there in a new app.
+
+You do not need an agent. You can use the library yourself, with the same documentation.
+
+## Consistent, not identical
+
+Patina apps do not have to look the same or have the same layout. All components are optional.
+If your app does not need tabs, a folder tree or a markdown editor, do not use them.
+
+When an app uses a Patina component, the component behaves the same as in all other Patina apps.
+Thus, what users learn in one app is true in the next. For example, Ctrl+T opens a tab, and the
+skin menu has the same items in each app.
+
+Here are three Patina apps:
+
+| [Photograph](https://github.com/divanvisagie/Photograph) | [UnAmp](https://github.com/divanvisagie/UnAmp) | [Gainwire](https://gainwire.divanv.com/) |
+| :-- | :-- | :-- |
+| ![Photograph](docs/apps/photograph.png) | ![UnAmp](docs/apps/unamp.png) | ![Gainwire](docs/apps/gainwire.png) |
+| A photo editor. A sidebar of places, the photo in the middle and the adjustments on the right. | A music player. Player, Equalizer, Playlist and Media Library windows. It makes no output, so the right of its title bar is empty. | A guitar amp. You build the amp from nodes on a canvas. Its power switch is on the right of the title bar, because sound is its output. |
+
+The apps have very different layouts. But all three use the same window frame, follow the
+desktop's light or dark setting, and use the same skins.
+
+The design language calls this "unity in variety"
+([ADR-0007](docs/adr/0007-unity-in-variety.md)). The structure and behaviour stay the same. The
+skin and the app's own parts change.
 
 ## Use
 
@@ -48,7 +120,7 @@ Patina's frame, so a web app can sit in a tab beside native ones. See
 | `frame` | | The app's own window frame: a header bar, minimise, maximise and close, resize edges and rounded corners, with moving and resizing left to the compositor. |
 | `tabs` | | Tabs in the title bar in place of the window title, with Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown and Alt+1–9. They can be closable, movable, launchers, busy or icons. The app owns them and applies the `TabAction`s. |
 | `menu` | | Menus as data (`Menus`, `Entry`): shortcuts, checks, radios and submenus, drawn in the title bar, or on macOS in the menu bar. `menu::context` opens a context menu in the same style. [ADR-0036](docs/adr/0036-menus-are-data-drawn-by-the-platform.md) |
-| `skin` | | Skins in one format every app reads, with app sections and a skins folder per app. Built in: Default, Adwaita, Catppuccin Mocha, Dark Orange, Everforest Dark, Rosé Pine Dawn and Steam Classic. See [docs/skinning.md](docs/skinning.md). |
+| `skin` | | Skins in one format every app reads, with app sections and a skins folder per app. Built in: Default, Adwaita, Catppuccin Mocha, Dark Orange, Everforest Dark, Ink, Rosé Pine Dawn and Steam Classic. See [docs/skinning.md](docs/skinning.md). |
 | `appearance` | | Follows the desktop's light or dark setting through the XDG portal. |
 | `dialog` | | Buttons and text inputs a title bar button's size (24 px), a primary button in the accent, and a shortcut hint shown in an empty input. |
 | `dropdown` | | A drop-down a button's height, which lines up with the buttons and labels beside it, its list in the menus' style. [ADR-0044](docs/adr/0044-a-drop-down-of-patina-s-own.md) |
@@ -71,10 +143,8 @@ Traps any egui app can fall into, such as burning a core while idle, are in
 
 ## Build an app with an agent
 
-You can build a Patina app by hand; nothing here needs an agent. But the framework is made to
-make working with one easy: the components, the skin format and the frame are small and
-documented, and the repository carries a skill that tells a coding agent how to build a Patina
-app, with templates that compile. To set it up, paste this into your agent:
+The repository carries a skill that tells a coding agent how to build a Patina app, with
+templates that compile. To set it up, paste this into your agent:
 
 > Clone https://github.com/Sector-F-Labs/patina, read its README and
 > `skills/patina-app/SKILL.md`, install that skill for me, and then make a new Patina
