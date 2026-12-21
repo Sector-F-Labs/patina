@@ -144,6 +144,8 @@ pub struct Controls {
     pub pressed: Option<Hex>,
     pub text: Option<Hex>,
     pub text_hover: Option<Hex>,
+    /// Text on a pressed control; `text_hover` when unset.
+    pub text_pressed: Option<Hex>,
     pub border: Option<Hex>,
     /// Slider rail. egui draws it as a plain fill with no outline, so on a
     /// skin where `surface` is the page colour it needs its own colour.
@@ -425,6 +427,9 @@ impl Skin {
         if let Some(strong) = get(k.text_hover).or(get(c.text_strong)) {
             v.widgets.hovered.fg_stroke.color = strong;
             v.widgets.active.fg_stroke.color = strong;
+        }
+        if let Some(pressed) = get(k.text_pressed) {
+            v.widgets.active.fg_stroke.color = pressed;
         }
         if let Some(weak) = get(c.text_weak) {
             v.weak_text_color = Some(weak);
@@ -1020,5 +1025,148 @@ mod steady_tests {
             let (idle, hovered) = sizes(width, true);
             assert_eq!(idle, hovered, "border {width}");
         }
+    }
+}
+
+/// WCAG relative luminance of an opaque colour.
+#[cfg_attr(not(feature = "markdown"), allow(dead_code))]
+pub(crate) fn luminance(c: Color32) -> f32 {
+    let f = |u: u8| {
+        let s = u as f32 / 255.0;
+        if s <= 0.04045 {
+            s / 12.92
+        } else {
+            ((s + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * f(c.r()) + 0.7152 * f(c.g()) + 0.0722 * f(c.b())
+}
+
+/// WCAG contrast ratio between two opaque colours, 1 to 21.
+#[cfg_attr(not(feature = "markdown"), allow(dead_code))]
+pub(crate) fn ratio(a: Color32, b: Color32) -> f32 {
+    let (x, y) = (luminance(a), luminance(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// Black or white, whichever reads better on `bg`.
+#[cfg_attr(not(feature = "markdown"), allow(dead_code))]
+pub(crate) fn readable_on(bg: Color32) -> Color32 {
+    if ratio(Color32::BLACK, bg) >= ratio(Color32::WHITE, bg) {
+        Color32::BLACK
+    } else {
+        Color32::WHITE
+    }
+}
+
+#[cfg(test)]
+mod contrast {
+    //! Every built-in skin, in each face it has, keeps its text readable: WCAG AA,
+    //! 4.5:1 for text and 3:1 for dim text and icons. Default is egui's own and
+    //! isn't held to it.
+    use super::*;
+
+    /// `over`, premultiplied and maybe translucent, painted on opaque `under`.
+    fn blend(over: Color32, under: Color32) -> Color32 {
+        let a = over.a() as f32 / 255.0;
+        let mix = |o: u8, u: u8| (o as f32 + u as f32 * (1.0 - a)).round().min(255.0) as u8;
+        Color32::from_rgb(
+            mix(over.r(), under.r()),
+            mix(over.g(), under.g()),
+            mix(over.b(), under.b()),
+        )
+    }
+
+    #[test]
+    fn built_in_skins_keep_their_text_readable() {
+        let mut failures = Vec::new();
+        for (file, text) in BUILT_IN {
+            let skin = Skin::parse(text).unwrap();
+            let bases = if skin.dark.is_some() {
+                vec![egui::Visuals::light(), egui::Visuals::dark()]
+            } else if skin.base == Some(Base::Light) {
+                vec![egui::Visuals::light()]
+            } else {
+                vec![egui::Visuals::dark()]
+            };
+            for base in bases {
+                let v = skin.visuals(base);
+                let f = skin.frame_style(&v);
+                let w = &v.widgets;
+                let face = if v.dark_mode { "dark" } else { "light" };
+                // Search matches in the markdown editor are the accent at 20%.
+                let tint = v.selection.bg_fill.gamma_multiply(0.2);
+                let mark = blend(tint, v.extreme_bg_color);
+                let mark_on_panel = blend(tint, v.panel_fill);
+                for (what, fg, bg, least) in [
+                    ("text", v.text_color(), v.panel_fill, 4.5),
+                    ("text in a field", v.text_color(), v.extreme_bg_color, 4.5),
+                    (
+                        "text on a striped row",
+                        v.text_color(),
+                        v.faint_bg_color,
+                        4.5,
+                    ),
+                    ("code", v.text_color(), v.code_bg_color, 4.5),
+                    (
+                        "selected text",
+                        v.selection.stroke.color,
+                        v.selection.bg_fill,
+                        4.5,
+                    ),
+                    ("text on a search match", v.text_color(), mark, 4.5),
+                    (
+                        "text on a search match on a panel",
+                        v.text_color(),
+                        mark_on_panel,
+                        4.5,
+                    ),
+                    (
+                        "a button",
+                        w.inactive.fg_stroke.color,
+                        w.inactive.weak_bg_fill,
+                        4.5,
+                    ),
+                    (
+                        "a hovered button",
+                        w.hovered.fg_stroke.color,
+                        w.hovered.weak_bg_fill,
+                        4.5,
+                    ),
+                    (
+                        "a pressed button",
+                        w.active.fg_stroke.color,
+                        w.active.weak_bg_fill,
+                        4.5,
+                    ),
+                    ("a link", v.hyperlink_color, v.panel_fill, 4.5),
+                    ("a warning", v.warn_fg_color, v.panel_fill, 4.5),
+                    ("an error", v.error_fg_color, v.panel_fill, 4.5),
+                    ("the title", f.title_text, f.title_bar, 4.5),
+                    ("dim text", v.weak_text_color(), v.panel_fill, 3.0),
+                    ("a window button", f.controls.icon, f.title_bar, 3.0),
+                    (
+                        "a hovered window button",
+                        f.controls.icon_hover,
+                        f.controls.hover,
+                        3.0,
+                    ),
+                    (
+                        "a hovered close button",
+                        f.controls.close_icon_hover,
+                        f.controls.close_hover,
+                        3.0,
+                    ),
+                ] {
+                    let r = ratio(fg, bg);
+                    if r < least {
+                        failures.push(format!(
+                            "{file} ({face}): {what} is {r:.2}:1, under {least}:1"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }

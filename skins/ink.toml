@@ -33,6 +33,7 @@ hover = "#FFFFFF"
 pressed = "#000000"
 text = "#000000"
 text_hover = "#000000"
+text_pressed = "#FFFFFF"  # white on the black of a pressed button
 track = "#000000"         # slider rail: egui cannot outline it, so it is a black line
 
 [window]

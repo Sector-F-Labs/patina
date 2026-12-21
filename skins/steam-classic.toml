@@ -26,11 +26,11 @@ border = "#889180"       # outlines of windows and panels
 text = "#D8DED3"
 text_strong = "#FFFFFF"  # headings
 text_weak = "#A0AA95"
-accent = "#958831"       # selection, slider fill, toggles that are on
+accent = "#80752A"        # selection, slider fill, toggles that are on; white reads on it at 4.5:1
 accent_text = "#FFFFFF"  # text on top of `accent`
-link = "#C4B550"         # links and the current item
-warning = "#D9B44C"
-error = "#E06C4C"
+link = "#D7CC87"          # links and the current item, 4.5:1 on the background
+warning = "#E3C87C"       # 4.5:1 on the background
+error = "#FFBCAD"         # 4.5:1 on the olive needs a light red
 
 # Buttons, sliders, checkboxes and drop-downs.
 [controls]

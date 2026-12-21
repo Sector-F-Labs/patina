@@ -31,6 +31,13 @@ Implemented by `patina::skin`. The format is documented in
   `Name — Author`, path on hover); Follow desktop, Light, Dark; then Reload skins, Copy built-in
   skins to folder and Open skins folder. Sentence case, as wide as its widest entry, and no
   messages in it.
+- **Every built-in skin is readable:** 4.5:1 for text, links, warnings, errors, buttons and the
+  title, 3:1 for dim text and window buttons (WCAG AA). The contrast test in `src/skin.rs`
+  checks each face of each built-in, so a skin that drops below fails `make check`. Where a
+  palette's own colour falls short, use the nearest one that passes and say so in the comment.
+- **Text on the accent is drawn in `accent_text`,** never in its own colour: a selection, a
+  selected item, a primary button. A highlight that leaves text in its own colour, such as a
+  search match, is a weak tint of the accent, not the accent.
 - **`Skin::apply` replaces the whole egui style.** Re-apply the app's own spacing after it.
 - **Code blocks are filled with `extreme_bg_color`,** the text-field background; inline code in
   the markdown editor keeps `code_bg_color`
