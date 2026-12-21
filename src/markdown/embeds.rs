@@ -877,11 +877,13 @@ pub fn mark(
                 piece.leading_space = 0.0;
             }
             if let Some(i) = marks.iter().position(|m| m.start <= start && end <= m.end) {
-                piece.format.background = if Some(i) == current {
-                    current_colour
+                if Some(i) == current {
+                    // Solid, so the text on it is black or white, not its own colour.
+                    piece.format.background = current_colour;
+                    piece.format.color = crate::skin::readable_on(current_colour);
                 } else {
-                    colour
-                };
+                    piece.format.background = colour;
+                }
             }
             sections.push(piece);
             start = end;
@@ -917,7 +919,7 @@ pub fn code_file(
             &mut job,
             marks,
             current,
-            selection.gamma_multiply(0.35),
+            selection.gamma_multiply(0.2),
             selection,
         );
         ui.fonts_mut(|f| f.layout_job(job))

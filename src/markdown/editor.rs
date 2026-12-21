@@ -231,8 +231,6 @@ pub struct Editor {
     focus_code: Option<usize>,
     /// The note's folder, which relative image paths start from.
     dir: Option<PathBuf>,
-    /// How far past each side of the text an image may reach, if it's wider.
-    image_room: f32,
     /// Only showing: no edits, no caret; links are followed by the app.
     read_only: bool,
     /// Only as tall as the document: no space below to click into, for a popup.
@@ -266,7 +264,6 @@ impl Editor {
             scroll_to_cursor: false,
             focus_code: None,
             dir: None,
-            image_room: 0.0,
             read_only: false,
             fit: false,
             link: None,
@@ -358,16 +355,13 @@ impl Editor {
         self.link.take()
     }
 
+    /// Does nothing: images are never wider than the text now.
+    #[deprecated(note = "images are never wider than the text; delete the call")]
+    pub fn set_image_room(&mut self, _room: f32) {}
+
     /// Sets the folder relative image paths are found from: the note's.
     pub fn set_dir(&mut self, dir: Option<PathBuf>) {
         self.dir = dir;
-    }
-
-    /// Lets images wider than the text reach `room` points past each side of
-    /// it (the page's margin), centred, so diagrams aren't squeezed to a
-    /// readable line length.
-    pub fn set_image_room(&mut self, room: f32) {
-        self.image_room = room.max(0.0);
     }
 
     /// Replaces the document with `md`, clearing undo history.
@@ -1319,7 +1313,9 @@ impl Editor {
         let mut embed_delete = None;
         let top = ui.cursor().min;
         let found = self.matches();
-        let mark = visuals.selection.bg_fill.gamma_multiply(0.35);
+        // Weak enough that the text over it keeps 4.5:1 in every built-in skin
+        // (skin.rs's contrast test).
+        let mark = visuals.selection.bg_fill.gamma_multiply(0.2);
 
         for i in 0..self.paras.len() {
             // Fitted, the empty paragraph kept after a closing table or code isn't shown.
@@ -1337,23 +1333,36 @@ impl Editor {
                 let preedit = (focused && i == self.cursor.para)
                     .then(|| self.preedit.clone())
                     .flatten();
-                let (job, emoji) = layout_job(
+                let (mut job, emoji) = layout_job(
                     line,
                     &look,
                     &visuals,
                     width - inset,
                     preedit.map(|p| (self.cursor.col, p)),
                 );
+                let selected =
+                    ((sel_a.para..=sel_b.para).contains(&i) && sel_a != sel_b).then(|| {
+                        let start = if i == sel_a.para { sel_a.col } else { 0 };
+                        let end = if i == sel_b.para {
+                            sel_b.col
+                        } else {
+                            doc::len(&line.spans)
+                        };
+                        (start, end)
+                    });
+                if let Some((start, end)) = selected {
+                    // Selected text is drawn in the skin's text-on-accent colour, as egui's
+                    // own selections are, and its own backgrounds (inline code's) give way to
+                    // the selection, so it reads on the accent whatever it was.
+                    select(&mut job, start, end, visuals.selection.stroke.color);
+                }
                 let galley = ui.fonts_mut(|f| f.layout_job(job));
                 let (rect, resp) =
                     ui.allocate_exact_size(vec2(width, galley.size().y), Sense::click_and_drag());
                 let origin = rect.min + vec2(inset, 0.0);
                 let painter = ui.painter();
 
-                if (sel_a.para..=sel_b.para).contains(&i) && sel_a != sel_b {
-                    let len = doc::len(&line.spans);
-                    let start = if i == sel_a.para { sel_a.col } else { 0 };
-                    let end = if i == sel_b.para { sel_b.col } else { len };
+                if let Some((start, end)) = selected {
                     paint_selection(
                         painter,
                         &galley,
@@ -1412,31 +1421,14 @@ impl Editor {
                         !self.read_only,
                         !self.fit,
                     ),
-                    Para::Image(image) => {
-                        let (dir, id, editable) = (
-                            self.dir.as_deref(),
-                            self.id.with(("image", i)),
-                            !self.read_only,
-                        );
-                        if self.image_room > 0.0 {
-                            let free = ui.available_rect_before_wrap();
-                            let wide = Rect::from_min_max(
-                                egui::pos2(free.min.x - self.image_room, free.min.y),
-                                egui::pos2(free.max.x + self.image_room, free.max.y),
-                            );
-                            // A child that isn't allocated in this ui, so the page's
-                            // width doesn't grow to hold it: only its height is.
-                            let layout = egui::Layout::top_down(egui::Align::Center);
-                            let mut child =
-                                ui.new_child(egui::UiBuilder::new().max_rect(wide).layout(layout));
-                            let out = embeds::image(&mut child, image, dir, id, editable);
-                            let height = child.min_rect().height();
-                            ui.allocate_space(vec2(free.width(), height));
-                            out
-                        } else {
-                            embeds::image(ui, image, dir, id, editable)
-                        }
-                    }
+                    // No wider than the text, so an image never reaches into the margins.
+                    Para::Image(image) => embeds::image(
+                        ui,
+                        image,
+                        self.dir.as_deref(),
+                        self.id.with(("image", i)),
+                        !self.read_only,
+                    ),
                     Para::Text(_) => unreachable!(),
                 };
                 if let Some(url) = response.link {
@@ -2066,6 +2058,44 @@ fn paint_selection(
     }
 }
 
+/// Draws characters `start..end` of `job` in `color` with no background of their own,
+/// splitting its sections where the selection starts and ends.
+fn select(job: &mut LayoutJob, start: usize, end: usize, color: Color32) {
+    let byte = |col: usize| {
+        job.text
+            .char_indices()
+            .nth(col)
+            .map_or(job.text.len(), |(b, _)| b)
+    };
+    let (start, end) = (byte(start), byte(end));
+    let mut sections = Vec::with_capacity(job.sections.len() + 2);
+    for section in std::mem::take(&mut job.sections) {
+        let (first, last) = (section.byte_range.start.0, section.byte_range.end.0);
+        let mut from = first;
+        let cuts = [start, end].into_iter().filter(|&c| c > first && c < last);
+        for to in cuts.chain(std::iter::once(last)) {
+            let mut piece = section.clone();
+            piece.byte_range = egui::text::ByteIndex(from)..egui::text::ByteIndex(to);
+            if from > first {
+                piece.leading_space = 0.0;
+            }
+            if start <= from && to <= end {
+                let f = &mut piece.format;
+                f.color = color;
+                f.background = Color32::TRANSPARENT;
+                for line in [&mut f.underline, &mut f.strikethrough] {
+                    if line.width > 0.0 {
+                        line.color = color;
+                    }
+                }
+            }
+            sections.push(piece);
+            from = to;
+        }
+    }
+    job.sections = sections;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2087,6 +2117,43 @@ mod tests {
     }
 
     #[cfg(feature = "emoji")]
+    #[test]
+    fn selected_text_is_drawn_in_the_accents_text_colour_without_its_background() {
+        let font = egui::FontId::proportional(14.0);
+        let mut job = LayoutJob::default();
+        job.append("ab ", 0.0, TextFormat::simple(font.clone(), Color32::RED));
+        let mut code = TextFormat::simple(font, Color32::RED);
+        code.background = Color32::GRAY;
+        job.append("cd", 0.0, code);
+        select(&mut job, 1, 4, Color32::BLUE);
+        let pieces: Vec<(&str, Color32, Color32)> = job
+            .sections
+            .iter()
+            .map(|s| {
+                (
+                    &job.text[s.byte_range.start.0..s.byte_range.end.0],
+                    s.format.color,
+                    s.format.background,
+                )
+            })
+            .collect();
+        let (red, blue, none, grey) = (
+            Color32::RED,
+            Color32::BLUE,
+            Color32::TRANSPARENT,
+            Color32::GRAY,
+        );
+        assert_eq!(
+            pieces,
+            vec![
+                ("a", red, none),
+                ("b ", blue, none),
+                ("c", blue, none),
+                ("d", red, grey),
+            ]
+        );
+    }
+
     #[test]
     fn emoji_are_laid_out_invisibly_and_found() {
         let line = Line {

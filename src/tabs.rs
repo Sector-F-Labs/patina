@@ -321,9 +321,15 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         // The panel's colour, else the field colour; where both are the
         // bar's, as in Ink, the selection's, with its text.
         let (shown, shown_ink) = if self.bar != global.visuals.panel_fill {
-            (global.visuals.panel_fill, global.visuals.strong_text_color())
+            (
+                global.visuals.panel_fill,
+                global.visuals.strong_text_color(),
+            )
         } else if self.bar != global.visuals.extreme_bg_color {
-            (global.visuals.extreme_bg_color, global.visuals.strong_text_color())
+            (
+                global.visuals.extreme_bg_color,
+                global.visuals.strong_text_color(),
+            )
         } else {
             (
                 global.visuals.selection.bg_fill,

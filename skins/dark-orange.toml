@@ -19,10 +19,10 @@ text = "#EEEEEE"
 text_strong = "#FFFFFF"
 text_weak = "#949494"
 accent = "#E95420"       # Ubuntu orange
-accent_text = "#242424"   # dark text on the orange, for selected items
-link = "#E95420"
-warning = "#E66A00"
-error = "#C01C28"
+accent_text = "#1C1C1C"   # dark text on the orange, for selected items; 4.5:1
+link = "#EE784E"          # Ubuntu orange, lightened to 4.5:1 on the background
+warning = "#F87200"       # lightened to 4.5:1 on the background
+error = "#FF7B63"         # a red that reads at 4.5:1 on the background
 
 [controls]
 background = "#3D3D3D"

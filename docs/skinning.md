@@ -98,6 +98,7 @@ example.
 | `pressed` | While pressed |
 | `text` | Text and icons on controls (defaults to `colors.text`) |
 | `text_hover` | Text on hovered or pressed controls (defaults to `colors.text_strong`) |
+| `text_pressed` | Text on a pressed control (defaults to `text_hover`) |
 | `track` | Slider rail (defaults to `colors.surface`); egui cannot outline it, so a skin with a page-coloured surface sets this |
 | `border` | Control outlines (defaults to `colors.border`) |
 | `input_padding` | Padding inside text inputs, `[across, down]` in px, 0 to 24 (default `[10, 5]`, a button's) |

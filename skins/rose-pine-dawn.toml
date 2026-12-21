@@ -16,12 +16,12 @@ surface_alt = "#F2E9E1"   # overlay - alternate rows, hovered items
 border = "#DFDAD9"        # highlight med - outlines, dividers
 text = "#464261"          # text - primary text
 text_strong = "#26233A"   # Rosé Pine's text - headings, emphasized text
-text_weak = "#9893A5"     # muted - muted text, placeholders
+text_weak = "#8D889C"     # muted, darkened to 3:1 - muted text, placeholders
 accent = "#286983"        # pine - selection, slider fill, active toggles
 accent_text = "#FAF4ED"   # base on pine
-link = "#907AA9"          # iris - links, current item
-warning = "#EA9D34"       # gold - warnings
-error = "#B4637A"         # love - errors
+link = "#7D6399"          # iris, darkened to 4.5:1 - links, current item
+warning = "#9B6010"       # gold, darkened to 4.5:1 - warnings
+error = "#AB526C"         # love, darkened to 4.5:1 - errors
 
 [controls]
 background = "#F2E9E1"    # overlay

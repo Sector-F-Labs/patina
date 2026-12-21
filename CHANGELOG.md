@@ -11,6 +11,14 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.22 — 2026-12-21
+
+### Upgrading
+
+- `markdown::Editor::set_image_room` is deprecated and does nothing: an image in markdown is never
+  wider than the text, so it doesn't reach into the margins past a short paragraph. Delete the
+  call.
+
 ### Added
 
 - **Ink**, a built-in high-contrast monochrome skin for e-ink displays: white with black outlines,
@@ -19,11 +27,26 @@ is added there in the same commit (ADR-0025).
   and underlines (Ink sets it).
 - `controls.track` in skins: the slider rail's colour, for skins whose surface is the page colour
   (Ink uses it).
+- `controls.text_pressed` in skins: the text on a pressed control, when `text_hover` doesn't read
+  on the `pressed` fill (Ink's pressed buttons are black, so their text is white).
+- A test that every built-in skin keeps WCAG AA contrast: 4.5:1 for text, links, warnings,
+  errors, buttons, the title and text on the accent, and 3:1 for dim text and window buttons.
 
 ### Changed
 
 - A shown tab whose panel colour is the same as its bar's is drawn in the selection colours (the
   accent, with the accent's text), so it shows on a skin with a white bar and white panels.
+- Text selected in the markdown editor and viewer is drawn in the accent's text colour, as egui's
+  own selections are, not in its own colour on the accent, which was unreadable where the accent
+  is light (Everforest Dark's green, Catppuccin's mauve). The current search match in a code block
+  is drawn in black or white, whichever reads on the accent. Other search matches are a weaker
+  tint (20%, was 35%), so the text over them stays readable.
+- Built-in skins brought up to that contrast: Dark Orange's link, warning, error and text on the
+  accent; Steam Classic's accent, link, warning and error; Rosé Pine Dawn's dim text, link,
+  warning and error; and Adwaita's accent, now GNOME blue 4 (`#1C71D8`), as white on libadwaita's
+  `#3584E4` is 3.8:1.
+- Images in markdown stay within the text's width and line up with it on the left;
+  `set_image_room`, which let them reach into the margins centred, no longer does anything.
 
 ## 0.1.21 — 2026-12-21
 
