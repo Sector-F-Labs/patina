@@ -102,6 +102,19 @@ impl AsRef<str> for Tab {
     }
 }
 
+/// The pane tabs the gallery's pane starts with.
+const PANE_TABS: [&str; 3] = ["main.rs", "lib.rs", "Terminal"];
+
+/// The gallery's pane area as it starts: the two files on the left, the terminal on the right.
+fn gallery_panes() -> patina::panes::Panes<usize> {
+    let mut panes = patina::panes::Panes::default();
+    panes.show(0);
+    panes.show(1);
+    panes.open_beside(2, patina::panes::Side::Right);
+    panes.show(0);
+    panes
+}
+
 struct Gallery {
     custom_frame: bool,
     /// Zoom in percent, and whether the sidebar shows, from the View menu.
@@ -123,6 +136,8 @@ struct Gallery {
     tab: usize,
     /// Tabs opened, for naming the next.
     opened: usize,
+    /// The pane area in the Widgets page, its tabs indices into `PANE_TABS`.
+    panes: patina::panes::Panes<usize>,
     tree: FolderTree,
     current: PathBuf,
     text: String,
@@ -207,6 +222,7 @@ impl Gallery {
             ],
             tab: 0,
             opened: 2,
+            panes: gallery_panes(),
             // Files too, and names starting with a dot, dimmed; `src` open, if there is one.
             tree: {
                 let mut tree = FolderTree::new(root.clone(), label)
@@ -662,6 +678,70 @@ impl Gallery {
             "In the sidebar, with its filter box and a right-click menu. Selected: {}",
             self.current.display()
         ));
+        self.pane(ui);
+    }
+
+    /// patina::panes and patina::pane_tabs: a pane area of two panes, each with pane tabs, inside
+    /// the window tab that's shown. Tabs and panes drag about; the gap between them resizes.
+    fn pane(&mut self, ui: &mut egui::Ui) {
+        use patina::pane_tabs::{PaneTabAction, PaneTabs};
+        ui.add_space(16.0);
+        ui.heading("Pane area");
+        ui.label(
+            "Window tabs, in the title bar, each hold a whole thing the app opens; its pane area \
+             is tiled into panes, whose pane tabs switch what each shows. Drag a tab or a bar.",
+        );
+        ui.add_space(8.0);
+        let size = egui::vec2(ui.available_width().min(520.0), 200.0);
+        let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        let ui = &mut ui;
+        let panes = &mut self.panes;
+        let area = patina::panes::PaneArea::begin(ui, "gallery-panes", panes);
+        for &(id, rect) in area.tiles() {
+            let mut ui = area.pane_ui(ui, id, rect);
+            let Some(pane) = panes.pane(id).cloned() else {
+                continue;
+            };
+            let titles: Vec<&str> = pane.items.iter().map(|&i| PANE_TABS[i]).collect();
+            let bar = PaneTabs::new(&titles, pane.shown)
+                .id_salt(("gallery-pane", id))
+                .show(&mut ui);
+            for (i, tab) in bar.tabs.iter().enumerate() {
+                if tab.drag_started() {
+                    area.drag_tab(&ui, pane.items[i]);
+                }
+            }
+            if bar.bar.drag_started() {
+                area.drag_pane(&ui, id);
+            }
+            match bar.action {
+                Some(PaneTabAction::Show(i)) => panes.show(pane.items[i]),
+                Some(action) => {
+                    for i in action.closes(pane.items.len()) {
+                        panes.remove(pane.items[i]);
+                    }
+                }
+                None => {}
+            }
+            egui::Frame::new()
+                .inner_margin(12)
+                .show(&mut ui, |ui| match pane.shown() {
+                    Some(item) => {
+                        ui.label(format!("{} is shown in this pane.", PANE_TABS[item]));
+                    }
+                    None => {
+                        if ui.button("Reopen the tabs").clicked() {
+                            *panes = gallery_panes();
+                        }
+                    }
+                });
+        }
+        area.end(ui, panes);
+        // The area's outline, as the window's edge would be in an app.
+        let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+        ui.painter()
+            .rect_stroke(rect, 0.0, stroke, egui::StrokeKind::Outside);
     }
 
     /// patina::highlight (`--features markdown` brings it).

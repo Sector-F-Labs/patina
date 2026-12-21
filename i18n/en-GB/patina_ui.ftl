@@ -16,6 +16,18 @@ tab-new = New { $noun }
 tab-close = Close { $noun }
 tab-new-hint = New Tab (Ctrl+T)
 
+## Pane tabs' menus
+
+pane-tab-close = Close
+pane-tab-close-others = Close Others
+pane-tab-close-right = Close to the Right
+pane-tab-close-left = Close to the Left
+
+## The pane area, while a tab or pane is dragged over a pane
+
+pane-swap = Swap
+pane-move-here = Move here
+
 ## The folder tree
 
 tree-filter-hint = Filter files

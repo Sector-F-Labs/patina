@@ -34,7 +34,9 @@ and [md-chat](https://github.com/Sector-F-Labs/md-chat).
 - `frame`: the window frame, title bar, window buttons, resize edges and rounded corners.
 - `skin`: skins in one format, built-ins, and a skins folder per app (`skin::app_dir`).
 - `appearance`: follows the desktop's light/dark setting.
-- `tabs`: tabs in the title bar.
+- `tabs`: window tabs, in the title bar.
+- `pane_tabs`: pane tabs, a bar at the top of one pane that switches what it shows.
+- `panes`: the pane area, a professional app's body of tiled panes with pane tabs.
 - `tree`: a folder sidebar that never blocks the UI (`FolderTree`).
 - `markdown` (cargo feature): a markdown editor and viewer, with highlighted code and images.
 - `highlight` (cargo feature): syntax highlighting.
