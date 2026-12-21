@@ -55,6 +55,13 @@ Patina re-exports `egui`, and an app has to use the same egui version.
   [ADR-0037](docs/adr/0037-wording-lives-in-fluent-files.md).
 - **`ime`**: `drop_repeated_preedits`, for `App::raw_input_hook`. Without it, a focused text field
   on GNOME's Wayland keeps the window repainting at full speed.
+- **`pill`**: for a screen of a few big controls, a login or a setup's steps: `pill::Field`, a
+  46 px rounded input with dots for a password and no undo history to keep copies of one;
+  `pill::send`, the round arrow at its end, a spinner while busy; and `pill::button`, a button its
+  size in the accent or the error colour; `pill::shake` for a refused one. A password dialog is
+  a field and its send button at the dialog's width, and `pill::close`, a round cross, in its
+  corner: no Cancel or Authenticate. See
+  [ADR-0043](docs/adr/0043-pills-are-a-large-input-and-buttons-for-few-controls.md).
 - **`emoji`** (cargo feature `emoji`): colour emoji, which egui can't draw, as images from Noto Color
   Emoji: `emoji::label(ui, text)` for text with emoji in it, `emoji::runs` and `emoji::paint` for a
   widget that lays its own text out. The 10 MB font is not in this crate (crates.io's size limit):

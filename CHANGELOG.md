@@ -11,6 +11,18 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- `patina::pill`: a large rounded input that keeps no copies of a password (`pill::Field`), the
+  round button that sends it (`pill::send`) and buttons as big as it (`pill::button`, in the
+  accent or the error colour), from the Sector F Linux greeter and installer, for a login or a
+  setup's steps, and for a password dialog at the dialog's width, with `pill::close`, a round
+  cross for its corner, in place of Cancel and Authenticate; `pill::Look` for an accent or danger
+  button, and `pill::shake` for the shake a refused field gets (ADR-0043).
+  Nothing to change in an app. The gallery shows them, with colour
+  emoji, other scripts, highlighted code, a context menu, the shortcut hint and the tree's filter
+  box and row menu, and has the web view on a tab of its own.
+
 ## 0.1.20 — 2026-12-20
 
 ### Upgrading

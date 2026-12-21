@@ -1,7 +1,9 @@
-//! Every Patina component on one screen: `cargo run --example gallery`.
+//! Every Patina component: `make gallery`. The first tab has the widgets, the
+//! second a web view filling the window (`--features webview`).
 //!
 //! It's wired up the way an app would be, so it doubles as the reference for
-//! how to use the frame (see the steps in `patina::frame`).
+//! how to use the frame (see the steps in `patina::frame`). The features
+//! `markdown`, `emoji`, `fallback` and `webview` each add their component.
 //!
 //! With `PATINA_SCREENSHOT` set to a PNG path it saves a screenshot of its
 //! window there and quits (`make screenshot`). `PATINA_SKIN` picks the
@@ -67,6 +69,38 @@ fn main() {
 ```
 ";
 
+/// What the Code section highlights.
+#[cfg(feature = "highlight")]
+const CODE: &str = "\
+/// Greets someone.
+fn greet(name: &str) -> String {
+    format!(\"Hello, {name}!\")
+}
+";
+
+/// Text in scripts egui's fonts lack, which `patina::fallback` draws from the system's fonts.
+#[cfg(feature = "fallback")]
+const SCRIPTS: &str = "ᚠᚢᚦᚨᚱᚲ · ქართული · አማርኛ · 日本語";
+
+/// What a tab shows.
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    Widgets,
+    Web,
+}
+
+/// A title bar tab: its title and what it shows.
+struct Tab {
+    title: String,
+    page: Page,
+}
+
+impl AsRef<str> for Tab {
+    fn as_ref(&self) -> &str {
+        &self.title
+    }
+}
+
 struct Gallery {
     custom_frame: bool,
     /// Zoom in percent, and whether the sidebar shows, from the View menu.
@@ -84,20 +118,29 @@ struct Gallery {
     /// The latest message for the status bar (ADR-0016).
     status: Option<Status>,
     /// The title bar's tabs, in place of a title, and the one shown.
-    tabs: Vec<String>,
+    tabs: Vec<Tab>,
     tab: usize,
     /// Tabs opened, for naming the next.
     opened: usize,
     tree: FolderTree,
     current: PathBuf,
     text: String,
+    /// The search box, with its shortcut shown while it's empty.
+    search: String,
+    /// The Pills section: a name, a password, and a password dialog's; which of them has the keys;
+    /// which password was sent and when, and which was refused and when (each is refused after a
+    /// moment, to show the spinner, the error and the shake).
+    pills: [patina::pill::Field; 3],
+    pill_focus: Option<usize>,
+    sent: Option<(usize, f64)>,
+    refused: Option<(usize, f64)>,
     value: f32,
     checked: bool,
     choice: usize,
     /// The Markdown section: a read-only document (`--features markdown`).
     #[cfg(feature = "markdown")]
     markdown: patina::markdown::Editor,
-    /// The Web view section: a page in a fixed-height box (`--features webview`).
+    /// The Web view tab's page (`--features webview`).
     #[cfg(feature = "webview")]
     web: Option<patina::webview::WebView>,
     /// Where to save a screenshot, and whether one has been asked for.
@@ -122,6 +165,8 @@ impl Gallery {
         let label = root
             .file_name()
             .map_or("/".into(), |n| n.to_string_lossy().into_owned());
+        #[cfg(feature = "emoji")]
+        patina::emoji::install(patina_emoji_font::FONT);
         #[cfg(feature = "markdown")]
         let markdown = {
             patina::markdown::install(&cc.egui_ctx);
@@ -146,12 +191,30 @@ impl Gallery {
             light_dark,
             skin_errors,
             status: None,
-            tabs: vec!["Patina Gallery".into(), "Tab 2".into()],
+            tabs: vec![
+                Tab {
+                    title: "Patina Gallery".into(),
+                    page: Page::Widgets,
+                },
+                Tab {
+                    title: "Web view".into(),
+                    page: Page::Web,
+                },
+            ],
             tab: 0,
             opened: 2,
             tree: FolderTree::new(root.clone(), label),
             current: root,
             text: "Some text".into(),
+            search: String::new(),
+            pills: [
+                patina::pill::Field::new("Name", false),
+                patina::pill::Field::new("Password", true),
+                patina::pill::Field::new("Password", true),
+            ],
+            pill_focus: None,
+            sent: None,
+            refused: None,
             value: 0.4,
             checked: true,
             choice: 0,
@@ -420,7 +483,10 @@ impl Gallery {
         match action {
             TabAction::New => {
                 self.opened += 1;
-                self.tabs.push(format!("Tab {}", self.opened));
+                self.tabs.push(Tab {
+                    title: format!("Tab {}", self.opened),
+                    page: Page::Widgets,
+                });
                 self.tab = self.tabs.len() - 1;
             }
             TabAction::Show(i) => self.tab = i,
@@ -463,6 +529,30 @@ impl Gallery {
                     let _ = ui.add(patina::dialog::primary(ui, "Primary"));
                 });
                 ui.end_row();
+                ui.label("Search");
+                ui.horizontal(|ui| {
+                    // dialog::shortcut_hint: the key that reaches an input, shown in it while it's
+                    // empty.
+                    let response = ui.add(
+                        patina::dialog::text_edit(ui, &mut self.search)
+                            .hint_text("Search")
+                            .desired_width(200.0),
+                    );
+                    patina::dialog::shortcut_hint(ui, &response, self.search.is_empty(), "Ctrl+K");
+                });
+                ui.end_row();
+                ui.label("Context menu");
+                let response =
+                    ui.add(egui::Button::new("Right-click me").sense(egui::Sense::click()));
+                patina::menu::context(&response, |ui| {
+                    for what in ["Cut", "Copy", "Paste"] {
+                        if ui.button(what).clicked() {
+                            self.status = Some(Status::info(what));
+                            ui.close();
+                        }
+                    }
+                });
+                ui.end_row();
                 ui.label("Slider");
                 ui.add(egui::Slider::new(&mut self.value, 0.0..=1.0));
                 ui.end_row();
@@ -485,10 +575,44 @@ impl Gallery {
                     "https://github.com/Sector-F-Labs/patina",
                 );
                 ui.end_row();
+                #[cfg(feature = "emoji")]
+                {
+                    ui.label("Emoji");
+                    patina::emoji::label(ui, "Colour emoji 🎨 in text 👋🏽 👨‍👩‍👧 🇸🇪");
+                    ui.end_row();
+                }
+                #[cfg(feature = "fallback")]
+                {
+                    ui.label("Other scripts");
+                    patina::fallback::cover(ui.ctx(), SCRIPTS);
+                    ui.label(SCRIPTS);
+                    ui.end_row();
+                }
             });
         ui.add_space(16.0);
+        self.pills(ui);
+        ui.add_space(16.0);
         ui.heading("Folder tree");
-        ui.label(format!("Selected: {}", self.current.display()));
+        ui.label(format!(
+            "In the sidebar, with its filter box and a right-click menu. Selected: {}",
+            self.current.display()
+        ));
+        #[cfg(feature = "highlight")]
+        {
+            ui.add_space(16.0);
+            ui.heading("Code");
+            ui.label("patina::highlight colours code by its language.");
+            ui.add_space(8.0);
+            let font = egui::TextStyle::Monospace.resolve(ui.style());
+            let job = patina::highlight::layout_job(
+                ui,
+                egui::Id::new("gallery-code"),
+                CODE,
+                Some("Rust"),
+                &font,
+            );
+            egui::Frame::group(ui.style()).show(ui, |ui| ui.label(job));
+        }
         #[cfg(feature = "markdown")]
         {
             ui.add_space(16.0);
@@ -502,29 +626,181 @@ impl Gallery {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(url));
             }
         }
-        #[cfg(feature = "webview")]
-        {
-            ui.add_space(16.0);
-            ui.heading("Web view");
-            ui.label(
-                "patina::webview is a web page in the window: Chromium's engine drawn into a \
-                 texture, with the mouse and keyboard forwarded. Links to other sites open in \
-                 the browser.",
-            );
-            ui.add_space(8.0);
-            match &mut self.web {
-                Some(web) => {
-                    let size = egui::vec2(ui.available_width(), 360.0);
-                    ui.allocate_ui(size, |ui| {
-                        ui.set_min_size(size);
-                        web.ui(ui);
-                    });
-                }
-                None => {
-                    ui.label("The web view didn't start: libcef.so isn't beside the binary.");
-                }
+    }
+
+    /// patina::pill: big rounded fields, the password one with its send button, and the buttons
+    /// that go with them; then a field in a password dialog, smaller, with the dialog's buttons.
+    fn pills(&mut self, ui: &mut egui::Ui) {
+        use patina::pill::{self, Look, Tone};
+        ui.heading("Pills");
+        ui.label(
+            "patina::pill, for a login or a setup's steps: fields that keep no copies of a \
+             password, and buttons their size. A password sent is checked and refused.",
+        );
+        ui.add_space(8.0);
+        let now = ui.input(|i| i.time);
+        // A moment after it's sent, a password is refused.
+        if let Some((i, at)) = self.sent {
+            if now - at > 1.5 {
+                self.sent = None;
+                self.refused = Some((i, now));
+                self.pills[i].clear();
+                self.status = Some(Status::error("Wrong password"));
+            } else {
+                ui.ctx().request_repaint();
             }
         }
+        // Another widget taking the keys takes them from the pills.
+        if ui.memory(|m| m.focused().is_some()) {
+            self.pill_focus = None;
+        }
+        let busy = |i: usize, sent: Option<(usize, f64)>| sent.is_some_and(|(s, _)| s == i);
+        if let Some(i) = self.pill_focus.filter(|&i| !busy(i, self.sent)) {
+            let events = ui.input(|i| i.events.clone());
+            if self.pills[i].type_into(&events) && self.refused.is_some_and(|(r, _)| r == i) {
+                self.refused = None;
+            }
+        }
+        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let mut clicked = None;
+        let mut send = None;
+
+        let response = self.pills[0].show(
+            ui,
+            pill::SIZE,
+            self.pill_focus == Some(0),
+            Tone::Normal,
+            0.0,
+        );
+        if response.clicked() {
+            clicked = Some(0);
+        }
+        ui.add_space(8.0);
+        let (response, sent) = self.password(ui, 1, pill::SIZE, now, true);
+        if response.clicked() {
+            clicked = Some(1);
+        }
+        if sent {
+            send = Some(1);
+        }
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let ready = !self.pills[0].text.is_empty();
+            if pill::button(ui, "Continue", pill::SIZE, Look::Accent, ready).clicked() && ready {
+                self.status = Some(Status::info(format!("Continue as {}", self.pills[0].text)));
+            }
+            if pill::button(ui, "Erase and install", pill::SIZE, Look::Danger, true).clicked() {
+                self.status = Some(Status::info("Erase and install"));
+            }
+        });
+
+        // A password dialog: the same field and send button at the dialog's width, and a cross in
+        // the top right corner to cancel. No buttons with words on them.
+        ui.add_space(16.0);
+        let size = egui::vec2(396.0, pill::SIZE.y);
+        let card = egui::Frame::window(ui.style())
+            .inner_margin(egui::Margin::symmetric(32, 26))
+            .show(ui, |ui| {
+                ui.set_width(size.x);
+                ui.vertical_centered(|ui| {
+                    ui.label(
+                        egui::RichText::new("Authentication Required")
+                            .size(19.0)
+                            .strong(),
+                    );
+                    ui.label("Authentication is needed to change the system's settings.");
+                    ui.add_space(16.0);
+                    let (response, sent) = self.password(ui, 2, size, now, true);
+                    if response.clicked() {
+                        clicked = Some(2);
+                    }
+                    if sent {
+                        send = Some(2);
+                    }
+                    ui.add_space(8.0);
+                    let note = match (self.sent, self.refused) {
+                        (Some((2, _)), _) => "Checking…",
+                        (_, Some((2, _))) => "Sorry, that didn't work. Try again.",
+                        _ => " ",
+                    };
+                    ui.label(egui::RichText::new(note).size(13.0).weak());
+                });
+            });
+        let corner = card.response.rect.right_top() + egui::vec2(-pill::CLOSE, pill::CLOSE);
+        if pill::close(ui, corner).clicked() {
+            self.pills[2].clear();
+            self.refused = None;
+            self.status = Some(Status::info("Cancelled"));
+        }
+
+        if let Some(i) = self.pill_focus.filter(|&i| i > 0 && enter) {
+            send = Some(i);
+        }
+        if let Some(i) = send.filter(|&i| !self.pills[i].text.is_empty() && self.sent.is_none()) {
+            self.sent = Some((i, now));
+        }
+        if let Some(i) = clicked {
+            self.pill_focus = Some(i);
+            ui.memory_mut(|m| {
+                if let Some(id) = m.focused() {
+                    m.surrender_focus(id);
+                }
+            });
+        } else if ui.input(|i| i.pointer.any_pressed()) {
+            self.pill_focus = None;
+        }
+    }
+
+    /// Password field `i`, `size` big, shaken when refused, with a send button if `send`: its
+    /// response, and whether the send button was clicked.
+    fn password(
+        &mut self,
+        ui: &mut egui::Ui,
+        i: usize,
+        size: egui::Vec2,
+        now: f64,
+        send: bool,
+    ) -> (egui::Response, bool) {
+        use patina::pill::{self, Tone};
+        let busy = self.sent.is_some_and(|(s, _)| s == i);
+        let refused_at = self.refused.filter(|(r, _)| *r == i).map(|(_, at)| at);
+        let tone = if refused_at.is_some() {
+            Tone::Wrong
+        } else if busy {
+            Tone::Busy
+        } else {
+            Tone::Normal
+        };
+        let shake = refused_at.map_or(0.0, |at| pill::shake((now - at) as f32));
+        if shake != 0.0 {
+            ui.ctx().request_repaint();
+        }
+        let (space, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+        let rect = space.translate(egui::vec2(shake, 0.0));
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+        let trailing = if send { size.y } else { 0.0 };
+        let response =
+            self.pills[i].show(&mut child, size, self.pill_focus == Some(i), tone, trailing);
+        let ready = !self.pills[i].text.is_empty() && !busy;
+        let sent = send && pill::send(&mut child, pill::send_rect(rect), ready, busy).clicked();
+        (response, sent)
+    }
+
+    /// The Web view tab: a page filling the window under the title bar. `patina::webview` is
+    /// Chromium's engine drawn into a texture, with the mouse and keyboard forwarded; links to
+    /// other sites open in the browser.
+    fn web(&mut self, ui: &mut egui::Ui) {
+        #[cfg(feature = "webview")]
+        match &mut self.web {
+            Some(web) => {
+                web.ui(ui);
+            }
+            None => {
+                ui.label("The web view didn't start: libcef.so isn't beside the binary.");
+            }
+        }
+        #[cfg(not(feature = "webview"))]
+        ui.label("The web view is built with --features webview (make gallery).");
     }
 }
 
@@ -676,20 +952,51 @@ impl eframe::App for Gallery {
                 .frame(egui::Frame::side_top_panel(ui.style()))
                 .default_size(240.0)
                 .show(ui, |ui| {
+                    egui::Frame::new()
+                        .inner_margin(egui::Margin::symmetric(8, 6))
+                        .show(ui, |ui| self.tree.filter_box(ui));
+                    let mut said = None;
                     egui::ScrollArea::vertical().show(ui, |ui| {
-                        if let Some(path) = self.tree.show(ui, &self.current.clone()) {
+                        let mut menu = |ui: &mut egui::Ui, path: &std::path::Path, folder: bool| {
+                            let name = path.file_name().map_or_else(
+                                || path.display().to_string(),
+                                |n| n.to_string_lossy().into_owned(),
+                            );
+                            let kind = if folder { "folder" } else { "file" };
+                            for what in ["Rename", "Remove"] {
+                                if ui.button(what).clicked() {
+                                    said = Some(format!("{what} the {kind} {name}"));
+                                    ui.close();
+                                }
+                            }
+                        };
+                        let current = self.current.clone();
+                        if let Some(path) = self.tree.show_with_menu(ui, &current, &mut menu) {
                             self.tree.reveal(&path);
                             self.current = path;
                         }
                     });
+                    if let Some(said) = said {
+                        self.status = Some(Status::info(said));
+                    }
                 });
         }
 
-        egui::CentralPanel::default()
-            .frame(egui::Frame::central_panel(ui.style()))
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| self.widgets(ui));
-            });
+        match self.tabs[self.tab].page {
+            // The page fills the panel, edge to edge.
+            Page::Web => {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::central_panel(ui.style()).inner_margin(0))
+                    .show(ui, |ui| self.web(ui));
+            }
+            Page::Widgets => {
+                egui::CentralPanel::default()
+                    .frame(egui::Frame::central_panel(ui.style()))
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical().show(ui, |ui| self.widgets(ui));
+                    });
+            }
+        }
 
         if self.custom_frame {
             frame::edges(&ctx, radius, style.border);
