@@ -11,6 +11,11 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Upgrading
+
+- `markdown::Editor::set_image_room` is gone: an image in markdown is never wider than the text,
+  so it doesn't reach into the margins past a short paragraph. Delete the call.
+
 ### Added
 
 - **Ink**, a built-in high-contrast monochrome skin for e-ink displays: white with black outlines,
@@ -37,6 +42,8 @@ is added there in the same commit (ADR-0025).
   accent; Steam Classic's accent, link, warning and error; Rosé Pine Dawn's dim text, link,
   warning and error; and Adwaita's accent, now GNOME blue 4 (`#1C71D8`), as white on libadwaita's
   `#3584E4` is 3.8:1.
+- Images in markdown stay within the text's width and line up with it on the left;
+  `set_image_room`, which let them reach into the margins centred, is removed.
 
 ## 0.1.21 — 2026-12-21
 

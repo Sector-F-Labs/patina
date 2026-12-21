@@ -89,6 +89,7 @@ part, read its file in the Patina clone; `rules/README.md` is the index.
 | menus and context menus | `rules/menus.md` |
 | any colour, skins, the Skins menu | `rules/skins.md` |
 | any word the app shows | `rules/wording.md` |
+| a markdown document | `rules/markdown.md` |
 | file or network I/O, opening files, the folder tree | `rules/files-and-threads.md` |
 | tests, screenshots, checking how it looks | `rules/testing.md` |
 

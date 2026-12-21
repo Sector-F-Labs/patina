@@ -15,6 +15,7 @@ built this way, are in [docs/design.md](../docs/design.md).
 | [menus.md](menus.md) | menus and context menus |
 | [skins.md](skins.md) | colours, the skin format, built-in skins, the skin menu |
 | [wording.md](wording.md) | any word the app shows |
+| [markdown.md](markdown.md) | documents shown or edited with `patina::markdown` |
 | [files-and-threads.md](files-and-threads.md) | file and network I/O, opening files, the folder tree |
 | [testing.md](testing.md) | tests, screenshots, checking how the app looks |
 
