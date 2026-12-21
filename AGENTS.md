@@ -1,7 +1,9 @@
 # Patina
 
 Patina (`patina-ui`, imported as `patina`) is the window frame, skin format and components for
-egui desktop apps. Read `README.md` and `docs/design.md` first.
+egui desktop apps. Read `README.md` and `docs/design.md` first. The design rules are in
+`rules/`, one file per part of an app (`rules/README.md` is the index): read the file for the
+part you're changing, and change a rule there, not in the skill or `docs/design.md`.
 
 ## Building an app on Patina
 

@@ -43,7 +43,8 @@ Patina gives an agent that design work up front. Its rules say what deserves spa
 
 The framework is documented in plain text and implemented as ordinary Rust APIs:
 
-- [The design language](docs/design.md) explains where things go and how they behave.
+- [The design language](docs/design.md) explains the ideas behind it.
+- [The rules](rules/README.md) say where things go and how they behave, one file per part of an app.
 - [ADRs](docs/adr/README.md) record why important decisions were made.
 - The [`patina-app` skill](skills/patina-app/SKILL.md) teaches an agent to build an app and includes compiling templates.
 
