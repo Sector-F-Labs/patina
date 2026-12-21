@@ -318,10 +318,17 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         let mut own_tooltip = self.own_tooltip.take();
         let mut moved = self.moved.take();
         let global = ui.ctx().global_style();
-        let shown = if self.bar == global.visuals.panel_fill {
-            global.visuals.extreme_bg_color
+        // The panel's colour, else the field colour; where both are the
+        // bar's, as in Ink, the selection's, with its text.
+        let (shown, shown_ink) = if self.bar != global.visuals.panel_fill {
+            (global.visuals.panel_fill, global.visuals.strong_text_color())
+        } else if self.bar != global.visuals.extreme_bg_color {
+            (global.visuals.extreme_bg_color, global.visuals.strong_text_color())
         } else {
-            global.visuals.panel_fill
+            (
+                global.visuals.selection.bg_fill,
+                global.visuals.selection.stroke.color,
+            )
         };
         // The menus' text colour, and the panel's for the shown tab.
         let ink = ui.visuals().widgets.inactive.text_color();
@@ -375,7 +382,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 draw_separator(ui, 0.0);
             }
             let (fill, ink) = if i == self.shown && !launcher {
-                (Some(shown), global.visuals.strong_text_color())
+                (Some(shown), shown_ink)
             } else {
                 (None, ink)
             };

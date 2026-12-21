@@ -36,6 +36,7 @@ pub const BUILT_IN: &[(&str, &str)] = &[
         "catppuccin-mocha.toml",
         include_str!("../skins/catppuccin-mocha.toml"),
     ),
+    ("ink.toml", include_str!("../skins/ink.toml")),
     (
         "everforest-dark.toml",
         include_str!("../skins/everforest-dark.toml"),
@@ -74,6 +75,10 @@ pub struct Skin {
     pub corner_radius: Option<u8>,
     #[serde(default)]
     pub shadows: Option<bool>,
+    /// `true` for displays with no colour or greys (Ink): code is drawn in the
+    /// text colour, and big buttons are outlined, not filled. See [`monochrome`].
+    #[serde(default)]
+    pub monochrome: Option<bool>,
     #[serde(default)]
     pub colors: Colors,
     #[serde(default)]
@@ -140,6 +145,9 @@ pub struct Controls {
     pub text: Option<Hex>,
     pub text_hover: Option<Hex>,
     pub border: Option<Hex>,
+    /// Slider rail. egui draws it as a plain fill with no outline, so on a
+    /// skin where `surface` is the page colour it needs its own colour.
+    pub track: Option<Hex>,
     /// Padding inside text inputs, `[across, down]` in px; 10 by 5, a button's, when unset.
     pub input_padding: Option<[f32; 2]>,
     /// Least height of a text input in px; 24, a button's, when unset.
@@ -220,6 +228,7 @@ impl Skin {
             base: None,
             corner_radius: None,
             shadows: None,
+            monochrome: None,
             colors: Colors::default(),
             controls: Controls::default(),
             window: WindowSkin::default(),
@@ -288,6 +297,8 @@ impl Skin {
     /// swap it out.
     pub fn apply(&self, ctx: &egui::Context) {
         crate::dialog::set_input_size(ctx, self.input_size());
+        let monochrome = self.monochrome == Some(true);
+        ctx.data_mut(|d| d.insert_temp(monochrome_id(), monochrome));
         let spacing = self.spacing();
         if self.dark.is_some() {
             // Light and dark faces in egui's two slots, chosen by the desktop.
@@ -438,6 +449,9 @@ impl Skin {
                     widget.bg_fill = fill;
                 }
             }
+        }
+        if let Some(track) = get(k.track) {
+            v.widgets.inactive.bg_fill = track;
         }
         if let Some(link) = get(c.link) {
             v.hyperlink_color = link;
@@ -648,6 +662,7 @@ mod tests {
                 "Dark Orange",
                 "Adwaita",
                 "Catppuccin Mocha",
+                "Ink",
                 "Everforest Dark",
                 "Rosé Pine Dawn",
                 "Steam Classic"
@@ -697,6 +712,7 @@ mod tests {
                 "Catppuccin Mocha",
                 "Dark Orange",
                 "Everforest Dark",
+                "Ink",
                 "Rosé Pine Dawn",
                 "Steam Classic"
             ]
@@ -915,6 +931,17 @@ mod tests {
 /// `selectable_label`s of their own, such as a sidebar.
 pub fn steady_controls(ui: &mut egui::Ui) {
     steady_visuals(ui.visuals_mut());
+}
+
+fn monochrome_id() -> egui::Id {
+    egui::Id::new("patina::skin::monochrome")
+}
+
+/// Whether the applied skin is `monochrome`: Patina's own components then
+/// draw code in the text colour and outline big buttons instead of filling
+/// them, so a page stays white on an e-ink display.
+pub fn monochrome(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(monochrome_id()).unwrap_or(false))
 }
 
 /// [`steady_controls`] on visuals; [`Skin::apply`] does it for every control.

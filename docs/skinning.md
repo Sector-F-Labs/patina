@@ -21,6 +21,7 @@ The format began as UnAmp's skins (UnAmp ADR-0024) and moved here in
 | **Adwaita** | Patina's [`skins/adwaita.toml`](../skins/adwaita.toml), in every app | GNOME's libadwaita colours, light or dark as the desktop's style is, to sit beside GTK 4 apps |
 | **Dark Orange** | Patina's [`skins/dark-orange.toml`](../skins/dark-orange.toml), in every app | Yaru-style dark greys and Ubuntu orange, the look Photograph was built in |
 | **Catppuccin Mocha** | Patina's [`skins/catppuccin-mocha.toml`](../skins/catppuccin-mocha.toml), in every app | Catppuccin's darkest flavour: blue-violet darks, a pastel mauve accent |
+| **Ink** | Patina's [`skins/ink.toml`](../skins/ink.toml), in every app | Only white and black, for e-ink displays: outlined not grey, a white title bar, the shown tab and selection black, code uncoloured, square corners, no shadows |
 | **Everforest Dark** | Patina's [`skins/everforest-dark.toml`](../skins/everforest-dark.toml), in every app | The Everforest palette: soft green-tinted dark greys, a muted green accent |
 | **Rosé Pine Dawn** | Patina's [`skins/rose-pine-dawn.toml`](../skins/rose-pine-dawn.toml), in every app | Rosé Pine's light variant: warm parchment, a pine-blue accent |
 | **Steam Classic** | Patina's [`skins/steam-classic.toml`](../skins/steam-classic.toml), in every app | The olive-green VGUI look of the 2003–2008 Steam client, square corners; its comments document the format |
@@ -69,6 +70,7 @@ example.
 | `base` | `"dark"` or `"light"` | The egui theme (light or dark) the skin starts from. A skin fixes it, unless it has a `[dark]` section; Default follows the desktop. |
 | `corner_radius` | integer (px) | Rounding of panels, menus and controls. `0` is square. Also the main window's corners, unless `[window] corner_radius` is set. |
 | `shadows` | bool | `false` removes window and popup shadows. |
+| `monochrome` | bool | `true` draws highlighted code in the text colour, keeping its italics and underlines, for displays without colour. |
 
 ### `[colors]`: the base palette
 
@@ -96,6 +98,7 @@ example.
 | `pressed` | While pressed |
 | `text` | Text and icons on controls (defaults to `colors.text`) |
 | `text_hover` | Text on hovered or pressed controls (defaults to `colors.text_strong`) |
+| `track` | Slider rail (defaults to `colors.surface`); egui cannot outline it, so a skin with a page-coloured surface sets this |
 | `border` | Control outlines (defaults to `colors.border`) |
 | `input_padding` | Padding inside text inputs, `[across, down]` in px, 0 to 24 (default `[10, 5]`, a button's) |
 | `input_height` | Least height of a text input in px, 16 to 64 (default 24, a button's) |

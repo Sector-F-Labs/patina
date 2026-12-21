@@ -269,9 +269,26 @@ pub fn button(ui: &mut Ui, text: &str, size: Vec2, look: Look, ready: bool) -> R
         Look::Accent => (v.selection.bg_fill, v.selection.stroke.color),
         Look::Danger => (v.error_fg_color, v.panel_fill),
     };
-    let (fill, ink) = colours(ui, &response, ready, accent, ink);
+    let radius = CornerRadius::same((size.y / 2.0) as u8);
     let painter = ui.painter();
-    painter.rect_filled(rect, CornerRadius::same((size.y / 2.0) as u8), fill);
+    let ink = if crate::skin::monochrome(ui.ctx()) {
+        // White, ringed in the accent, thicker while hovered: a field-sized
+        // block of black is a lot of ink on an e-ink page.
+        let ring = if ready { accent } else { v.weak_text_color() };
+        let width = if ready && response.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            3.0
+        } else {
+            1.5
+        };
+        painter.rect_filled(rect, radius, v.panel_fill);
+        painter.rect_stroke(rect, radius, Stroke::new(width, ring), StrokeKind::Inside);
+        ring
+    } else {
+        let (fill, ink) = colours(ui, &response, ready, accent, ink);
+        painter.rect_filled(rect, radius, fill);
+        ink
+    };
     painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
