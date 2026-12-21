@@ -151,6 +151,8 @@ struct Gallery {
     sent: Option<(usize, f64)>,
     refused: Option<(usize, f64)>,
     value: f32,
+    /// The Colour row's colour.
+    ink: egui::Color32,
     checked: bool,
     choice: usize,
     /// The drop-downs: a device, from a list with a default first, and a channel.
@@ -243,6 +245,7 @@ impl Gallery {
             sent: None,
             refused: None,
             value: 0.4,
+            ink: egui::Color32::from_rgb(0x61, 0x91, 0x6a),
             checked: true,
             choice: 0,
             device: None,
@@ -610,6 +613,9 @@ impl Gallery {
                 ui.end_row();
                 ui.label("Slider");
                 ui.add(egui::Slider::new(&mut self.value, 0.0..=1.0));
+                ui.end_row();
+                ui.label("Colour");
+                patina::color::button(ui, &mut self.ink);
                 ui.end_row();
                 ui.label("Check box");
                 ui.checkbox(&mut self.checked, "Checked");
