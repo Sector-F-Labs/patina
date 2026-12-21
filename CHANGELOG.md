@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.21 — 2026-12-21
+
 ### Added
 
 - `patina::dropdown`: a drop-down a button's height, which lines up in a row of buttons and labels
