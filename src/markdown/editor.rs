@@ -355,6 +355,10 @@ impl Editor {
         self.link.take()
     }
 
+    /// Does nothing: images are never wider than the text now.
+    #[deprecated(note = "images are never wider than the text; delete the call")]
+    pub fn set_image_room(&mut self, _room: f32) {}
+
     /// Sets the folder relative image paths are found from: the note's.
     pub fn set_dir(&mut self, dir: Option<PathBuf>) {
         self.dir = dir;

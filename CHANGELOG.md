@@ -11,10 +11,13 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.22 — 2026-12-21
+
 ### Upgrading
 
-- `markdown::Editor::set_image_room` is gone: an image in markdown is never wider than the text,
-  so it doesn't reach into the margins past a short paragraph. Delete the call.
+- `markdown::Editor::set_image_room` is deprecated and does nothing: an image in markdown is never
+  wider than the text, so it doesn't reach into the margins past a short paragraph. Delete the
+  call.
 
 ### Added
 
@@ -43,7 +46,7 @@ is added there in the same commit (ADR-0025).
   warning and error; and Adwaita's accent, now GNOME blue 4 (`#1C71D8`), as white on libadwaita's
   `#3584E4` is 3.8:1.
 - Images in markdown stay within the text's width and line up with it on the left;
-  `set_image_room`, which let them reach into the margins centred, is removed.
+  `set_image_room`, which let them reach into the margins centred, no longer does anything.
 
 ## 0.1.21 — 2026-12-21
 
