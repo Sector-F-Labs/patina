@@ -16,6 +16,13 @@ tab-new = Ny { $noun }
 tab-close = Stäng { $noun }
 tab-new-hint = Ny flik (Ctrl+T)
 
+## Flikar i en ruta, deras meny
+
+pane-tab-close = Stäng
+pane-tab-close-others = Stäng andra
+pane-tab-close-right = Stäng till höger
+pane-tab-close-left = Stäng till vänster
+
 ## Mappträdet
 
 tree-filter-hint = Filtrera filer

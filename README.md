@@ -82,7 +82,8 @@ Patina covers the shared desktop pieces and several substantial widgets. The gal
 | Module | Feature | What it is |
 | :-- | :-- | :-- |
 | `frame` |  | An app-owned window frame: header bar, minimise, maximise and close, resize edges and rounded corners, with moving and resizing left to the compositor. |
-| `tabs` |  | Title-bar tabs with Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown and Alt+1–9. Tabs can be closable, movable, launchers, busy or icons; the app handles each `TabAction`. |
+| `tabs` |  | Window tabs, in the title bar, with Ctrl+T, Ctrl+W, Ctrl+PageUp/PageDown and Alt+1–9. Tabs can be closable, movable, launchers, busy or icons; the app handles each `TabAction`. |
+| `pane_tabs` |  | Pane tabs: a bar at the top of one pane of the window, switching what it shows, with close items in each tab's menu; the app handles each `PaneTabAction`. [ADR-0045](docs/adr/0045-pane-tabs-switch-what-one-pane-shows.md) |
 | `menu` |  | Menus as data (`Menus`, `Entry`): shortcuts, checks, radios and submenus, in the title bar or macOS menu bar. Includes styled context menus. [ADR-0036](docs/adr/0036-menus-are-data-drawn-by-the-platform.md) |
 | `skin` |  | A shared skin format with app sections and per-app skin folders. Built-ins include Default, Adwaita, Catppuccin Mocha, Dark Orange, Everforest Dark, Ink, Rosé Pine Dawn and Steam Classic. [Skinning guide](docs/skinning.md) |
 | `appearance` |  | Follows the desktop's light or dark setting through the XDG portal. |

@@ -11,6 +11,14 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- **Pane tabs**, `patina::pane_tabs`: a bar of tabs at the top of one pane of the window, switching
+  what that pane shows, as Programmer's open files and terminals (ADR-0045). `PaneTabs::new(titles,
+  shown).show(ui)` returns a `PaneTabAction` and each tab's response. The title bar's tabs are now
+  called window tabs in the docs; `patina::tabs` is unchanged. `rules/tabs.md` says when to use
+  which, and the gallery has a pane with pane tabs.
+
 ## 0.1.22 — 2026-12-21
 
 ### Upgrading

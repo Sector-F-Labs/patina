@@ -102,6 +102,9 @@ impl AsRef<str> for Tab {
     }
 }
 
+/// The pane tabs the gallery's pane starts with.
+const PANE_TABS: [&str; 3] = ["main.rs", "lib.rs", "Terminal"];
+
 struct Gallery {
     custom_frame: bool,
     /// Zoom in percent, and whether the sidebar shows, from the View menu.
@@ -123,6 +126,9 @@ struct Gallery {
     tab: usize,
     /// Tabs opened, for naming the next.
     opened: usize,
+    /// The pane in the Widgets page: its pane tabs, and the one shown.
+    pane_tabs: Vec<String>,
+    pane_tab: usize,
     tree: FolderTree,
     current: PathBuf,
     text: String,
@@ -207,6 +213,8 @@ impl Gallery {
             ],
             tab: 0,
             opened: 2,
+            pane_tabs: PANE_TABS.map(String::from).to_vec(),
+            pane_tab: 0,
             // Files too, and names starting with a dot, dimmed; `src` open, if there is one.
             tree: {
                 let mut tree = FolderTree::new(root.clone(), label)
@@ -662,6 +670,54 @@ impl Gallery {
             "In the sidebar, with its filter box and a right-click menu. Selected: {}",
             self.current.display()
         ));
+        self.pane(ui);
+    }
+
+    /// patina::pane_tabs: a pane with its own tabs, switching what it shows, inside the window
+    /// tab that's shown.
+    fn pane(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(16.0);
+        ui.heading("Pane tabs");
+        ui.label(
+            "Window tabs, in the title bar, each hold a whole thing the app opens; pane tabs \
+             switch what one pane of it shows.",
+        );
+        ui.add_space(8.0);
+        egui::Frame::group(ui.style())
+            .inner_margin(0)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width().min(480.0));
+                let bar = patina::pane_tabs::PaneTabs::new(&self.pane_tabs, self.pane_tab)
+                    .id_salt("gallery-pane")
+                    .show(ui);
+                match bar.action {
+                    Some(patina::pane_tabs::PaneTabAction::Show(i)) => self.pane_tab = i,
+                    Some(action) => {
+                        for i in action.closes(self.pane_tabs.len()).into_iter().rev() {
+                            self.pane_tabs.remove(i);
+                            if i < self.pane_tab {
+                                self.pane_tab -= 1;
+                            }
+                        }
+                        self.pane_tab = self.pane_tab.min(self.pane_tabs.len().saturating_sub(1));
+                    }
+                    None => {}
+                }
+                egui::Frame::new().inner_margin(12).show(ui, |ui| {
+                    ui.set_min_height(48.0);
+                    match self.pane_tabs.get(self.pane_tab) {
+                        Some(title) => {
+                            ui.label(format!("{title} is shown in this pane."));
+                        }
+                        None => {
+                            if ui.button("Reopen the tabs").clicked() {
+                                self.pane_tabs = PANE_TABS.map(String::from).to_vec();
+                                self.pane_tab = 0;
+                            }
+                        }
+                    }
+                });
+            });
     }
 
     /// patina::highlight (`--features markdown` brings it).

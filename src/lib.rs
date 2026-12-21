@@ -45,6 +45,7 @@ pub mod kinetic;
 pub mod markdown;
 pub mod menu;
 pub mod open;
+pub mod pane_tabs;
 pub mod pill;
 pub mod skin;
 pub mod tabs;

@@ -9,7 +9,7 @@ built this way, are in [docs/design.md](../docs/design.md).
 |------|-------------------------|
 | [window.md](window.md) | the window frame, its edges and corners, window buttons, setting up the frame |
 | [title-bar.md](title-bar.md) | what goes in the title bar, its menus and its buttons |
-| [tabs.md](tabs.md) | tabs in the title bar and their keys |
+| [tabs.md](tabs.md) | window tabs in the title bar and their keys, pane tabs at the top of a pane |
 | [status-bar.md](status-bar.md) | the status bar, and where messages go |
 | [controls.md](controls.md) | sizes of anything clickable: buttons, dialog rows, text inputs, pills, drop-downs |
 | [menus.md](menus.md) | menus and context menus |
