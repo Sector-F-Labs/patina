@@ -65,3 +65,16 @@ the file manager. Photograph, md-chat and Notebook all did this for "Open skins 
 ```rust
 let _ = patina::open::path(&dir);
 ```
+
+## Items shift when the pointer is on them
+
+egui draws an idle `selectable_label` without its frame, so the border's width goes missing from its
+size and comes back when it's hovered. `skin::steady_visuals` evens that out by giving the idle
+control the border's width as `expansion`, so the two have to agree: anything that changes
+`widgets.*.bg_stroke` afterwards brings the shift back. It has happened in the title bar, the folder
+tree, and in menus and drop-downs, where egui's `menu_style` takes the borders off and leaves the
+`expansion`. It shows only in skins with borders (Dark Orange, Everforest Dark), not in Default.
+
+Fix: call `skin::steady_controls(ui)` or `skin::steady_visuals(&mut visuals)` after changing the
+strokes. `menu::style` does, so use it and `menu::context` in place of egui's `menu_style` and
+`response.context_menu`.

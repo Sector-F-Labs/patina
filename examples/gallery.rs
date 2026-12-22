@@ -154,6 +154,7 @@ struct Gallery {
     /// The Colour row's colour.
     ink: egui::Color32,
     checked: bool,
+    radio: usize,
     choice: usize,
     /// The drop-downs: a device, from a list with a default first, and a channel.
     device: Option<usize>,
@@ -247,6 +248,7 @@ impl Gallery {
             value: 0.4,
             ink: egui::Color32::from_rgb(0x61, 0x91, 0x6a),
             checked: true,
+            radio: 0,
             choice: 0,
             device: None,
             channel: 0,
@@ -619,6 +621,16 @@ impl Gallery {
                 ui.end_row();
                 ui.label("Check box");
                 ui.checkbox(&mut self.checked, "Checked");
+                ui.end_row();
+                ui.label("Radio buttons");
+                ui.horizontal(|ui| {
+                    // A button's height, so each is at least 24 px to click (ADR-0022).
+                    ui.spacing_mut().interact_size.y = patina::dialog::BUTTON_HEIGHT;
+                    for (i, label) in ["Small", "Medium", "Large"].iter().enumerate() {
+                        ui.radio_value(&mut self.radio, i, *label);
+                    }
+                    ui.add_enabled(false, egui::RadioButton::new(false, "Disabled"));
+                });
                 ui.end_row();
                 ui.label("Choice");
                 ui.horizontal(|ui| {

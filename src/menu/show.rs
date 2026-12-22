@@ -90,6 +90,24 @@ fn collect<'a, A>(entries: &'a [Entry<A>], into: &mut Vec<(egui::KeyboardShortcu
     });
 }
 
+/// Gives `ui`'s controls the outlines they have outside a menu. egui's menu
+/// style takes them off for the items' sake, which left a checkbox or a radio
+/// in a menu without the outline it has on a page, idle and under the pointer.
+fn page_outlines(ui: &mut Ui) {
+    let page = ui.ctx().style_of(ui.ctx().theme());
+    let from = &page.visuals.widgets;
+    let to = &mut ui.visuals_mut().widgets;
+    for (to, from) in [
+        (&mut to.inactive, &from.inactive),
+        (&mut to.hovered, &from.hovered),
+        (&mut to.active, &from.active),
+        (&mut to.open, &from.open),
+    ] {
+        to.bg_stroke = from.bg_stroke;
+        to.expansion = from.expansion;
+    }
+}
+
 fn draw<A: Clone>(ui: &mut Ui, entries: &[Entry<A>], out: &mut Option<A>) {
     for entry in entries {
         match entry {
@@ -123,8 +141,14 @@ fn draw<A: Clone>(ui: &mut Ui, entries: &[Entry<A>], out: &mut Option<A>) {
                                     .shortcut_text(ui.ctx().format_shortcut(s)),
                             )
                             .clicked(),
-                        (Mark::Check(on), None) => ui.checkbox(&mut { *on }, label).clicked(),
-                        (Mark::Radio(on), None) => ui.radio(*on, label).clicked(),
+                        (Mark::Check(on), None) => {
+                            page_outlines(ui);
+                            ui.checkbox(&mut { *on }, label).clicked()
+                        }
+                        (Mark::Radio(on), None) => {
+                            page_outlines(ui);
+                            ui.radio(*on, label).clicked()
+                        }
                         (Mark::None, shortcut) => {
                             let mut b = Button::new(label);
                             if let Some(s) = shortcut {
@@ -203,6 +227,48 @@ mod tests {
     #[test]
     fn a_disabled_items_shortcut_does_nothing() {
         assert_eq!(press(Key::P, M::COMMAND), None);
+    }
+
+    /// The outlines of the circles painted with the pointer on the first of two radios.
+    fn radio_outlines(add: impl Fn(&mut Ui)) -> Vec<egui::Stroke> {
+        let ctx = egui::Context::default();
+        crate::skin::Skin::default_skin().apply(&ctx);
+        let mut outlines = Vec::new();
+        for _ in 0..3 {
+            let input = RawInput {
+                events: vec![Event::PointerMoved(egui::pos2(12.0, 12.0))],
+                ..Default::default()
+            };
+            let out = ctx.run_ui(input, |ui| add(ui));
+            outlines = out
+                .shapes
+                .iter()
+                .filter_map(|c| match &c.shape {
+                    egui::Shape::Circle(c) => Some(c.stroke),
+                    _ => None,
+                })
+                .collect();
+        }
+        outlines
+    }
+
+    #[test]
+    fn a_radio_in_a_menu_is_outlined_as_on_a_page() {
+        let page = radio_outlines(|ui| {
+            let _ = ui.radio(false, "One");
+            let _ = ui.radio(false, "Two");
+        });
+        let menu = radio_outlines(|ui| {
+            crate::menu::style(ui.style_mut());
+            let items = [
+                Entry::item("One", A::Open).radio(false),
+                Entry::item("Two", A::Off).radio(false),
+            ];
+            draw(ui, &items, &mut None);
+        });
+        assert_eq!(page.len(), 2);
+        assert_ne!(page[0], page[1], "the first is under the pointer");
+        assert_eq!(menu, page);
     }
 
     #[test]

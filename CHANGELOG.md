@@ -11,12 +11,26 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.24 — 2026-12-22
+
 ### Added
 
 - **A colour picker**, `patina::color`, with a hex field (ADR-0047): `color::picker(ui, &mut
   color)` is a saturation and value square, a hue bar and fields in hex, RGB, HSV or CMYK, and
   `color::button` a swatch that opens it. Use them in place of egui's `color_edit_button_srgba` and
   `color_picker_color32`, and drop any hex field of your own.
+
+### Changed
+
+- A check or radio item in a menu (`Entry::item(..).check(..)`, `.radio(..)`) has the outline a
+  checkbox or radio has on a page, idle and under the pointer. egui's menu style took it off.
+  Nothing to change in an app.
+
+### Fixed
+
+- Pointing at an item in a drop-down's list, a menu or a submenu no longer shifts it in skins with
+  borders, such as Everforest Dark. `menu::style` does it, so an app's own right-click menus should
+  open with `patina::menu::context(&response, ...)`, not egui's `response.context_menu(...)`.
 
 ## 0.1.23 — 2026-12-21
 

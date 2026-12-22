@@ -175,7 +175,7 @@ impl<'a, T: AsRef<str>> PaneTabs<'a, T> {
                                     action = Some(PaneTabAction::Show(i));
                                 }
                                 if self.closable || menu.is_some() {
-                                    response.context_menu(|ui| {
+                                    crate::menu::context(&response, |ui| {
                                         if let Some(menu) = menu.as_mut() {
                                             menu(ui, i);
                                             if self.closable {
