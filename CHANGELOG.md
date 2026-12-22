@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.24 — 2026-12-22
+
 ### Added
 
 - **A colour picker**, `patina::color`, with a hex field (ADR-0047): `color::picker(ui, &mut
