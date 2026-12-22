@@ -668,19 +668,24 @@ fn tab(
         (Some(_), true) => (ICON, room),
         (Some(_), false) => (ICON + ICON_GAP, room - ICON - ICON_GAP),
     };
+    // With emoji in colour, when there's a font for them (ADR-0031).
+    #[cfg(feature = "emoji")]
+    let title = crate::emoji::line(
+        &painter,
+        text,
+        egui::TextStyle::Body.resolve(ui.style()),
+        ink,
+        room.max(0.0),
+    );
     // Coloured here: the bar's override colour would win over the painter's.
-    let galley = egui::WidgetText::from(egui::RichText::new(text).color(ink)).into_galley(
+    #[cfg(not(feature = "emoji"))]
+    let title = egui::WidgetText::from(egui::RichText::new(text).color(ink)).into_galley(
         ui,
         Some(egui::TextWrapMode::Truncate),
         room.max(0.0),
         egui::TextStyle::Body,
     );
-    let whole = lead
-        + if text.is_empty() {
-            0.0
-        } else {
-            galley.size().x
-        };
+    let whole = lead + if text.is_empty() { 0.0 } else { title.size().x };
     let left = rect.center().x - whole / 2.0;
     if let Some(mark) = mark {
         // On whole pixels, so the icon's texels land on the screen's: half a
@@ -715,11 +720,11 @@ fn tab(
         }
     }
     if !text.is_empty() {
-        painter.galley(
-            egui::pos2(left + lead, rect.center().y - galley.size().y / 2.0),
-            galley,
-            ink,
-        );
+        let at = egui::pos2(left + lead, rect.center().y - title.size().y / 2.0);
+        #[cfg(feature = "emoji")]
+        title.paint(&painter, at);
+        #[cfg(not(feature = "emoji"))]
+        painter.galley(at, title, ink);
     }
     response
 }
@@ -802,6 +807,52 @@ mod tests {
             });
         });
         action
+    }
+
+    /// What a strip of one tab, 200 points wide, draws for `title`: its text, and how many images.
+    #[cfg(feature = "emoji")]
+    fn drawn(title: &str) -> (String, usize) {
+        fn collect(shape: &egui::Shape, text: &mut String, images: &mut usize) {
+            match shape {
+                egui::Shape::Text(t) => {
+                    for row in &t.galley.rows {
+                        text.push_str(&row.text());
+                    }
+                }
+                egui::Shape::Vec(v) => v.iter().for_each(|s| collect(s, text, images)),
+                egui::Shape::Rect(r) if r.brush.is_some() => *images += 1,
+                egui::Shape::Mesh(_) => *images += 1,
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(200.0, 40.0))),
+            ..Default::default()
+        };
+        let out = ctx.run_ui(input, |ui| {
+            let style = FrameStyle::from_visuals(ui.visuals());
+            TabStrip::new(&[title], 0, &style)
+                .new_tab(false)
+                .closable(false)
+                .show(ui);
+        });
+        let (mut text, mut images) = (String::new(), 0);
+        for clipped in &out.shapes {
+            collect(&clipped.shape, &mut text, &mut images);
+        }
+        (text, images)
+    }
+
+    #[cfg(feature = "emoji")]
+    #[test]
+    fn a_title_s_emoji_are_painted_in_colour_and_it_is_still_cut() {
+        assert!(crate::emoji::install(patina_emoji_font::FONT));
+        assert_eq!(drawn("just: 🤖 run"), ("just:  run".into(), 1));
+        assert_eq!(drawn("just: run"), ("just: run".into(), 0));
+        let (text, images) = drawn("just: 🤖 a command runner with a long, long title");
+        assert_eq!(images, 1);
+        assert!(text.ends_with('…'), "{text}");
     }
 
     fn ids(i: usize) -> (Id, Id) {
