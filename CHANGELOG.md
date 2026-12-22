@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.25 — 2026-12-22
+
 ### Fixed
 
 - Emoji in a `TabStrip`'s titles are in colour, with the `emoji` feature on and a font installed
