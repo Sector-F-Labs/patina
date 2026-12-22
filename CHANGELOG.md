@@ -11,6 +11,12 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Changed
+
+- A check or radio item in a menu (`Entry::item(..).check(..)`, `.radio(..)`) has the outline a
+  checkbox or radio has on a page, idle and under the pointer. egui's menu style took it off.
+  Nothing to change in an app.
+
 ## 0.1.23 — 2026-12-21
 
 ### Added
