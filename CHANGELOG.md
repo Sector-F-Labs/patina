@@ -11,6 +11,13 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- **A colour picker**, `patina::color`, with a hex field (ADR-0047): `color::picker(ui, &mut
+  color)` is a saturation and value square, a hue bar and fields in hex, RGB, HSV or CMYK, and
+  `color::button` a swatch that opens it. Use them in place of egui's `color_edit_button_srgba` and
+  `color_picker_color32`, and drop any hex field of your own.
+
 ### Changed
 
 - A check or radio item in a menu (`Entry::item(..).check(..)`, `.radio(..)`) has the outline a

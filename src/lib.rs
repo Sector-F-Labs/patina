@@ -6,6 +6,7 @@
 //! - [`frame`]: the app's own window frame, header bar and resize edges.
 //! - [`highlight`] (feature `highlight`): syntax highlighting a line at a
 //!   time, for editors, code blocks and source files.
+//! - [`color`]: a compact colour picker with a hex field, and a swatch button that opens it.
 //! - [`appearance`]: following the desktop's light/dark setting.
 //! - [`skin`]: skins in the suite format, shared by every app.
 //! - [`tabs`]: tabs in the title bar, in place of the window title.
@@ -29,6 +30,7 @@
 //!   a texture, with the mouse and keyboard forwarded to it.
 
 pub mod appearance;
+pub mod color;
 pub mod dialog;
 pub mod dropdown;
 #[cfg(feature = "emoji")]
