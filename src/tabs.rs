@@ -438,7 +438,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                     open(i, at);
                 }
             } else if self.new_tab || self.closable || menu.is_some() {
-                response.context_menu(|ui| {
+                crate::menu::context(&response, |ui| {
                     if self.new_tab
                         && ui
                             .button(crate::fl!("tab-new", noun = noun.as_str()))

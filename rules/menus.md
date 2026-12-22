@@ -7,7 +7,8 @@ Implemented by `patina::menu`. The menu bar's place in the title bar is in
   items are the one exception to the 24 px rule
   ([ADR-0023](../docs/adr/0023-menus-are-egui-s-own-size.md)).
 - **One style for every menu.** Open a context menu with `patina::menu::context(&response, ...)`,
-  and draw any other menu with `patina::menu::style`.
+  and draw any other menu with `patina::menu::style`. egui's own `response.context_menu` and
+  `menu_style` make items shift under the pointer in skins with borders.
 - **Menus are data.** Build the menu bar as `Menus<A>` of `Menu`s of `Entry`s and draw it with
   `menus.show(ui)`, which returns the clicked item's action; on macOS it's the native menu bar.
   The model owns the shortcuts, so the app doesn't handle them separately. Keep `menu_button` only

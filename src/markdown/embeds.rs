@@ -204,7 +204,7 @@ struct CellResult {
 impl CellResult {
     fn menu_command(mut self, r: usize, c: usize, table: &Table) -> Option<TableCommand> {
         if let Some(response) = self.response.take() {
-            response.context_menu(|ui| {
+            crate::menu::context(&response, |ui| {
                 if let Some(cmd) = table_menu(ui, r, c, table, self.rendered) {
                     self.command = Some(cmd);
                     ui.close();
@@ -798,7 +798,7 @@ pub fn image(
         format!("{}\n{}", image.title, image.src)
     };
     let shown_width = shown.rect.width();
-    shown.on_hover_text(hint).context_menu(|ui| {
+    crate::menu::context(&shown.on_hover_text(hint), |ui| {
         if ui.button(crate::fl!("image-open")).clicked() {
             // A local file in the image viewer, not the web browser.
             match uri.strip_prefix("file://") {

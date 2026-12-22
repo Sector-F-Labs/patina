@@ -17,6 +17,12 @@ is added there in the same commit (ADR-0025).
   checkbox or radio has on a page, idle and under the pointer. egui's menu style took it off.
   Nothing to change in an app.
 
+### Fixed
+
+- Pointing at an item in a drop-down's list, a menu or a submenu no longer shifts it in skins with
+  borders, such as Everforest Dark. `menu::style` does it, so an app's own right-click menus should
+  open with `patina::menu::context(&response, ...)`, not egui's `response.context_menu(...)`.
+
 ## 0.1.23 — 2026-12-21
 
 ### Added

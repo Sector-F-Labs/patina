@@ -22,3 +22,8 @@
   else controls stay 24 px. A password dialog is a field, its send button and `pill::close`, with
   no Cancel or Authenticate
   ([ADR-0043](../docs/adr/0043-pills-are-a-large-input-and-buttons-for-few-controls.md)).
+- **Nothing moves under the pointer.** A hovered or pressed control keeps its size and its text
+  stays put, in every skin. `Skin::apply` sees to it, but code that changes a control's
+  `bg_stroke` afterwards has to call `patina::skin::steady_controls(ui)` (or `steady_visuals`)
+  again ([egui-pitfalls.md](../docs/egui-pitfalls.md)). Test it by hovering in every
+  `skin::BUILT_IN`, as `src/menu/mod.rs` does: a skin without borders doesn't show it.

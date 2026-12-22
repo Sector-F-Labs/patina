@@ -77,7 +77,7 @@ struct Drawn<'m> {
 impl Drawn<'_> {
     fn menu(&mut self, resp: &egui::Response, path: &Path, folder: bool) {
         if let Some(menu) = self.menu.as_mut() {
-            resp.context_menu(|ui| menu(ui, path, folder));
+            crate::menu::context(resp, |ui| menu(ui, path, folder));
         }
     }
 }

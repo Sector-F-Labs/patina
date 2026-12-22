@@ -35,9 +35,14 @@ pub use show::{is_native, set_native};
 
 use egui::{InnerResponse, Popup, Response, Style, Ui};
 
-/// A menu's style: egui's, as its menu bars use.
+/// A menu's style: egui's, as its menu bars use, with items that stay put
+/// under the pointer. egui's takes the borders off but leaves the padding
+/// that [`steady_visuals`](crate::skin::steady_visuals) gave idle controls
+/// for them, so in a skin with borders a hovered item shrank and its text
+/// moved.
 pub fn style(style: &mut Style) {
     egui::containers::menu::menu_style(style);
+    crate::skin::steady_visuals(&mut style.visuals);
 }
 
 /// The context menu `response` opens on a secondary click, as
@@ -61,5 +66,123 @@ mod tests {
             });
         });
         assert_eq!(height, egui::Style::default().spacing.interact_size.y);
+    }
+
+    type Items = Vec<egui::Rect>;
+
+    /// Two choices, a button and a submenu of two more choices, as apps draw them.
+    fn items(ui: &mut Ui, main: &mut Items, sub: &mut Items) {
+        main.push(ui.selectable_label(false, "One").rect);
+        main.push(ui.selectable_label(true, "Two").rect);
+        main.push(ui.button("Three").rect);
+        let more = ui.menu_button("More", |ui| {
+            sub.push(ui.selectable_label(false, "Four").rect);
+            sub.push(ui.selectable_label(false, "Five").rect);
+        });
+        main.push(more.response.rect);
+    }
+
+    /// Where the items' text is painted.
+    fn texts(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, egui::Pos2)> {
+        let names = ["One", "Two", "Three", "More", "Four", "Five"];
+        let mut found: Vec<_> = shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos)),
+                _ => None,
+            })
+            .filter(|(t, _)| names.contains(&t.as_str()))
+            .collect();
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found
+    }
+
+    /// Opens the menu `draw` draws on the control whose rect it returns, and checks that
+    /// pointing at each item, and at a submenu's, moves no item and no text.
+    fn holds_still(
+        what: &str,
+        skin: &str,
+        button: egui::PointerButton,
+        draw: impl Fn(&mut Ui, &mut Items, &mut Items) -> egui::Rect,
+    ) {
+        let ctx = egui::Context::default();
+        crate::skin::Skin::parse(skin).unwrap().apply(&ctx);
+        let time = std::cell::Cell::new(0.0);
+        let frame = |events: Vec<egui::Event>| {
+            time.set(time.get() + 0.5);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(800.0, 600.0),
+                )),
+                time: Some(time.get()),
+                events,
+                ..Default::default()
+            };
+            let (mut main, mut sub, mut opener) = Default::default();
+            let out = ctx.run_ui(input, |ui| {
+                (main, sub) = Default::default();
+                opener = Some(draw(ui, &mut main, &mut sub));
+            });
+            (main, sub, texts(&out.shapes), opener.unwrap())
+        };
+        let point = |at: egui::Pos2| {
+            frame(vec![egui::Event::PointerMoved(at)]);
+            frame(vec![]);
+            frame(vec![])
+        };
+        let at = frame(vec![]).3.center();
+        point(at);
+        for pressed in [true, false] {
+            frame(vec![egui::Event::PointerButton {
+                pos: at,
+                button,
+                pressed,
+                modifiers: Default::default(),
+            }]);
+        }
+        let away = egui::pos2(790.0, 590.0);
+        let (rest, _, text, _) = point(away);
+        assert_eq!(rest.len(), 4, "{what} is open");
+        for (i, r) in rest[..3].iter().enumerate() {
+            let (main, _, moved, _) = point(r.center());
+            assert_eq!(main, rest, "{what}: item {i}");
+            assert_eq!(moved, text, "{what}: text, item {i}");
+        }
+        let (_, rest, text, _) = point(rest[3].center());
+        assert_eq!(rest.len(), 2, "{what}: the submenu is open");
+        for (i, r) in rest.iter().enumerate() {
+            let (_, sub, moved, _) = point(r.center());
+            assert_eq!(sub, rest, "{what}: submenu item {i}");
+            assert_eq!(moved, text, "{what}: text, submenu item {i}");
+        }
+    }
+
+    #[test]
+    fn pointing_at_a_menus_items_moves_nothing_in_any_skin() {
+        use egui::PointerButton::{Primary, Secondary};
+        for (file, skin) in crate::skin::BUILT_IN {
+            holds_still(&format!("{file}, drop-down"), skin, Primary, |ui, m, s| {
+                crate::dropdown::Dropdown::new("d", "Choose")
+                    .show(ui, |ui| items(ui, m, s))
+                    .response
+                    .rect
+            });
+            holds_still(&format!("{file}, context"), skin, Secondary, |ui, m, s| {
+                let on = ui.button("Right-click me");
+                context(&on, |ui| items(ui, m, s));
+                on.rect
+            });
+            holds_still(&format!("{file}, title bar"), skin, Primary, |ui, m, s| {
+                let style = crate::frame::FrameStyle::from_visuals(ui.visuals());
+                let mut rect = egui::Rect::NOTHING;
+                crate::frame::TitleBar::new("", &style).menu_bar(true).show(
+                    ui,
+                    |ui| rect = ui.menu_button("File", |ui| items(ui, m, s)).response.rect,
+                    |_| {},
+                );
+                rect
+            });
+        }
     }
 }

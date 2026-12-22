@@ -1463,9 +1463,13 @@ impl Editor {
         let mut menu = None;
         let read_only = self.read_only;
         for (_, resp) in &presses {
-            resp.context_menu(|ui| context_menu(ui, has_selection, read_only, &mut menu));
+            crate::menu::context(resp, |ui| {
+                context_menu(ui, has_selection, read_only, &mut menu)
+            });
         }
-        below_resp.context_menu(|ui| context_menu(ui, has_selection, read_only, &mut menu));
+        crate::menu::context(&below_resp, |ui| {
+            context_menu(ui, has_selection, read_only, &mut menu)
+        });
         // Links are followed with a plain click, so show they can be.
         if let Some(pos) = pointer
             .filter(|_| presses.iter().any(|(_, r)| r.hovered()))

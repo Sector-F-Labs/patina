@@ -97,10 +97,15 @@ fn page_outlines(ui: &mut Ui) {
     let page = ui.ctx().style_of(ui.ctx().theme());
     let from = &page.visuals.widgets;
     let to = &mut ui.visuals_mut().widgets;
-    to.inactive.bg_stroke = from.inactive.bg_stroke;
-    to.hovered.bg_stroke = from.hovered.bg_stroke;
-    to.active.bg_stroke = from.active.bg_stroke;
-    to.open.bg_stroke = from.open.bg_stroke;
+    for (to, from) in [
+        (&mut to.inactive, &from.inactive),
+        (&mut to.hovered, &from.hovered),
+        (&mut to.active, &from.active),
+        (&mut to.open, &from.open),
+    ] {
+        to.bg_stroke = from.bg_stroke;
+        to.expansion = from.expansion;
+    }
 }
 
 fn draw<A: Clone>(ui: &mut Ui, entries: &[Entry<A>], out: &mut Option<A>) {

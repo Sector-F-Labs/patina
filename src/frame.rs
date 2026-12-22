@@ -401,7 +401,7 @@ impl<'a> TitleBar<'a> {
             if resp.double_clicked() && can_minimise_and_maximise() {
                 ctx.send_viewport_cmd(ViewportCommand::Maximized(!maximized(&ctx)));
             }
-            resp.context_menu(|ui| window_menu(ui, &ctx));
+            crate::menu::context(&resp, |ui| window_menu(ui, &ctx));
         }
 
         // Laid out side by side in areas of their own, so nothing can push
@@ -496,6 +496,7 @@ impl<'a> TitleBar<'a> {
             let from = ctx.graphics(|g| g.get(layer).map_or(0, |l| l.next_idx().0));
             let end = egui::MenuBar::new()
                 .style(move |s: &mut egui::Style| menu_bar_style(s, height))
+                .config(egui::containers::menu::MenuConfig::new().style(crate::menu::style))
                 .ui(&mut left_ui, measured)
                 .inner;
             if custom {
@@ -599,7 +600,7 @@ fn round_corner(
 /// above a name opens it, lit in the bar's hover colour as the tabs are, and
 /// square like them.
 fn menu_bar_style(style: &mut egui::Style, height: f32) {
-    egui::containers::menu::menu_style(style);
+    crate::menu::style(style);
     style.spacing.interact_size.y = height;
     style.spacing.button_padding = vec2(MENU_PADDING, 0.0);
     style.spacing.item_spacing.x = 0.0;
