@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.26 — 2026-12-23
+
 ### Changed
 
 - **Everforest Dark** outlines its buttons, drop-downs and other controls, as Dark Orange does: its
