@@ -11,6 +11,11 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Changed
+
+- **Everforest Dark** outlines its buttons, drop-downs and other controls, as Dark Orange does: its
+  `[controls] border` is a step lighter than their fill. Nothing to change in an app.
+
 ## 0.1.25 — 2026-12-22
 
 ### Fixed
