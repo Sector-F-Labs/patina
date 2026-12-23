@@ -11,6 +11,15 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.26 — 2026-12-23
+
+### Changed
+
+- **Everforest Dark** outlines its buttons, drop-downs and other controls, as Dark Orange does: its
+  `[controls] border` is a step lighter than their fill. Nothing to change in an app.
+- **Rosé Pine Dawn**'s muted text is darker, 5:1 on the background and 4.5:1 on alternate rows, up
+  from 3.1:1 and 2.9:1. Nothing to change in an app.
+
 ## 0.1.25 — 2026-12-22
 
 ### Fixed

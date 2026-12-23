@@ -29,6 +29,7 @@ hover = "#475258"         # bg3
 pressed = "#4F5B5E"       # bg4
 text = "#D3C6AA"          # fg
 text_hover = "#E6E2DC"    # fg_dim
+border = "#475258"        # bg3 - a step lighter than the fill, so the outline shows
 
 [window]
 title_bar = "#272E33"     # bg_dim
