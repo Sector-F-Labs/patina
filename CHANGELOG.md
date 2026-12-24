@@ -11,6 +11,13 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.28 — 2026-12-24
+
+### Changed
+
+- **Rosé Pine Dawn**'s windows have a darker outline. It was lighter than the shadow beside it, so
+  windows looked flat. Nothing to change in an app.
+
 ## 0.1.27 — 2026-12-24
 
 ### Added
