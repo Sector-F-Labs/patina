@@ -33,7 +33,7 @@ text_hover = "#26233A"
 [window]
 title_bar = "#F2E9E1"     # overlay
 title_text = "#464261"    # text
-border = "#DFDAD9"        # highlight med
+border = "#A8A09F"        # darker than the shadow beside it, so the window has an edge
 corner_radius = 15
 
 [window.controls]
