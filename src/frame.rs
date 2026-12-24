@@ -20,7 +20,12 @@
 //!    shadow (the window draws its own frame, so nothing else gives it one);
 //! 7. optionally [`drops::receive`] from `App::ui`, to take text and files dragged
 //!    in from other apps on Wayland, which winit doesn't (`release_grab` hands them on).
+//!
+//! An app with a second window starts through `child::run_native`, so that one can say where it
+//! opens and have a shadow too (the `child-windows` feature).
 
+#[cfg(feature = "child-windows")]
+pub mod child;
 pub mod drops;
 pub mod shadow;
 

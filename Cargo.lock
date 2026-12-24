@@ -3186,7 +3186,7 @@ version = "0.1.0"
 
 [[package]]
 name = "patina-ui"
-version = "0.1.26"
+version = "0.1.27"
 dependencies = [
  "cef",
  "dirs",
@@ -3214,7 +3214,10 @@ dependencies = [
  "two-face",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "wayland-protocols-plasma",
+ "wayland-scanner",
+ "winit",
  "zbus",
 ]
 

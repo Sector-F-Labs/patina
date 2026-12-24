@@ -30,6 +30,9 @@ Implemented by `patina::frame`. The title bar's contents are in [title-bar.md](t
 - **The compositor draws the window's shadow,** asked by `frame::shadow::request` on Wayland
   where it has a shadow protocol; elsewhere there's none
   ([ADR-0030](../docs/adr/0030-the-frame-asks-the-compositor-for-the-window-shadow.md)).
+- **A second window says where it opens and asks for its own shadow,** with `frame::child`: a
+  deferred viewport in an app started through `child::run_native`
+  ([ADR-0048](../docs/adr/0048-an-app-s-second-window-says-where-it-opens-and-asks-for-its-shadow.md)).
 
 ## Wiring the frame
 
