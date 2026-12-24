@@ -312,7 +312,7 @@ fn erfc(x: f64) -> f64 {
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-mod wayland {
+pub(super) mod wayland {
     use std::collections::HashSet;
     use std::io::Write;
     use std::os::fd::{AsFd, FromRawFd, OwnedFd};
@@ -346,14 +346,36 @@ mod wayland {
         else {
             return;
         };
-        let key = surface.surface.as_ptr() as usize;
-        if !DONE.lock().unwrap().get_or_insert_default().insert(key) {
-            return;
-        }
         // SAFETY: the pointers come from the window's own handles, which are
         // alive as `window` is borrowed.
-        if let Err(e) = unsafe { ask(display.display.as_ptr(), surface.surface.as_ptr(), style) } {
+        unsafe { once(display.display.as_ptr(), surface.surface.as_ptr(), style) };
+    }
+
+    /// Asks for `surface`'s shadow, the first time it's called for it.
+    ///
+    /// # Safety
+    /// `display` is a live `wl_display`, and `surface` a live `wl_surface` on it.
+    pub(in crate::frame) unsafe fn once(
+        display: *mut std::ffi::c_void,
+        surface: *mut std::ffi::c_void,
+        style: Style,
+    ) {
+        let mut done = DONE.lock().unwrap();
+        if !done.get_or_insert_default().insert(surface as usize) {
+            return;
+        }
+        drop(done);
+        // SAFETY: the caller's.
+        if let Err(e) = unsafe { ask(display, surface, style) } {
             eprintln!("patina: no window shadow: {e}");
+        }
+    }
+
+    /// `surface` is gone: a new window's may have its address.
+    #[cfg(feature = "child-windows")]
+    pub(in crate::frame) fn forget(surface: usize) {
+        if let Some(done) = DONE.lock().unwrap().as_mut() {
+            done.remove(&surface);
         }
     }
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="patina_window_v1">
+  <copyright>
+    Copyright 2026 Divan Visagie. BSD-3-Clause, as Patina is.
+  </copyright>
+  <interface name="patina_window_manager_v1" version="1">
+    <description summary="where a window asks to open">
+      Wayland gives an app no say in where its windows open. This lets it ask
+      for a place by name, without coordinates; the compositor, or what decides
+      its placement, may do otherwise.
+    </description>
+    <request name="destroy" type="destructor">
+      <description summary="let go of the manager">
+        What was asked through it stands.
+      </description>
+    </request>
+    <enum name="opening">
+      <entry name="default" value="0" summary="where the desktop would put it"/>
+      <entry name="centred" value="1" summary="in the middle of the screen's free area"/>
+    </enum>
+    <request name="set_opening">
+      <description summary="say where a window is to open">
+        It has to come before the window's first buffer is committed, since it
+        is read when the window first shows. It never moves an open window. An
+        unknown value is taken as default.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface" summary="the window's surface"/>
+      <arg name="opening" type="uint" enum="opening"/>
+    </request>
+  </interface>
+</protocol>

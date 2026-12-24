@@ -11,6 +11,16 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.27 — 2026-12-24
+
+### Added
+
+- **`patina::frame::child`**, with the `child-windows` feature: an app's second window (a deferred
+  viewport) can say where it opens on Wayland, over its parent or in the middle of the screen, and
+  have the main window's shadow. Start the app with `child::run_native` in place of eframe's, then
+  call `child::opens` and `child::shadow` in the window's callback (ADR-0048). The middle needs a
+  Patina desktop with its ADR-0187. Nothing to change in an app without one.
+
 ## 0.1.26 — 2026-12-23
 
 ### Changed
