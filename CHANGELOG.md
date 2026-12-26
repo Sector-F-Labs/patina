@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.29 — 2026-12-26
+
 ### Added
 
 - **`skin::add_ons`** lays an app's own TOML files over the skins they name, so an app can colour
