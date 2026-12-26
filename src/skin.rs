@@ -6,7 +6,8 @@
 //! The shared sections (`[colors]`, `[controls]`, `[window]`) mean the same
 //! in every app and are read here. Each app keeps its own parts under
 //! `[app.<name>]` and reads them with [`Skin::app_section`]; other apps'
-//! sections are left alone.
+//! sections are left alone. For skins it doesn't own, an app lays its sections
+//! over them with [`add_ons`].
 //!
 //! "Default" is stock egui following the desktop's light/dark setting.
 //! Others are built in ([`BUILT_IN`], plus any an app adds) or loaded from
@@ -550,6 +551,72 @@ pub fn shared_dir() -> Option<PathBuf> {
     dirs::config_dir().map(|d| d.join("patina").join("skins"))
 }
 
+/// An add-on file: an app's sections for one skin.
+#[derive(Deserialize)]
+struct AddOn {
+    /// The name of the skin it's laid over.
+    skin: String,
+    #[serde(default)]
+    app: toml::Table,
+}
+
+/// Lays an app's add-ons over the skins they name, so it can colour its own
+/// parts in skins it doesn't own, such as Patina's built-ins (ADR-0049). Each
+/// is (file name, contents), as in [`BUILT_IN`]: `skin = "<name>"`, then
+/// `[app.<name>]` sections as a skin has them. Call it after [`load_all`];
+/// [`Skin::app_section`] then finds them.
+///
+/// An add-on only adds: a section the skin has already is kept whole, so a
+/// user's skin has the last word. The shared sections can't be changed, since
+/// they mean the same in every app. Returns problems to show, as [`load_all`]
+/// does.
+///
+/// ```
+/// # use patina::skin::{self, Hex};
+/// const ADD_ONS: &[(&str, &str)] = &[(
+///     "everforest-dark.toml", // include_str!("../skins/everforest-dark.toml")
+///     r##"
+///         skin = "Everforest Dark"
+///         [app.gauge]
+///         needle = "#E69875"
+///     "##,
+/// )];
+/// #[derive(Default, serde::Deserialize)]
+/// struct Gauge {
+///     needle: Option<Hex>,
+/// }
+/// let (mut skins, mut errors) = skin::load_all(skin::BUILT_IN, &[]);
+/// errors.extend(skin::add_ons(&mut skins, ADD_ONS));
+/// assert!(errors.is_empty());
+/// let skin = skins.iter().find(|s| s.name == "Everforest Dark").unwrap();
+/// let (gauge, _) = skin.app_section::<Gauge>("gauge").unwrap();
+/// assert!(gauge.needle.is_some());
+/// ```
+pub fn add_ons(skins: &mut [Skin], add_ons: &[(&str, &str)]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (file, text) in add_ons {
+        let parsed = toml::from_str(text)
+            .map_err(|e| e.to_string())
+            .and_then(|table| deserialize::<AddOn>(toml::Value::Table(table), ""));
+        let (add_on, ignored) = match parsed {
+            Ok(parsed) => parsed,
+            Err(e) => {
+                errors.push(format!("add-on {file}: {e}"));
+                continue;
+            }
+        };
+        errors.extend(ignored.iter().map(|w| format!("add-on {file}: {w}")));
+        let Some(skin) = skins.iter_mut().find(|s| s.name == add_on.skin) else {
+            errors.push(format!("add-on {file}: no skin called {:?}", add_on.skin));
+            continue;
+        };
+        for (name, section) in add_on.app {
+            skin.app.entry(name).or_insert(section);
+        }
+    }
+    errors
+}
+
 /// What `export_built_ins` did, by file name.
 #[derive(Debug, Default, PartialEq)]
 pub struct Export {
@@ -842,6 +909,59 @@ mod tests {
     #[derive(Debug, Default, Deserialize)]
     struct Mine {
         glow: Option<Hex>,
+    }
+
+    #[test]
+    fn add_ons_add_an_apps_sections_and_change_nothing_else() {
+        let skin = |name: &str, rest: &str| {
+            Skin::parse(&format!(
+                "format = 1\nname = \"{name}\"\nbase = \"dark\"\n{rest}"
+            ))
+            .unwrap()
+        };
+        let mut skins = [
+            skin("Plain", "[app.other]\nglow = 1\n"),
+            skin("Own", "[app.mine]\nglow = 2\n"),
+        ];
+        let errors = add_ons(
+            &mut skins,
+            &[
+                ("a.toml", "skin = \"Plain\"\n[app.mine]\nglow = 3\n"),
+                ("b.toml", "skin = \"Own\"\n[app.mine]\nglow = 4\ndim = 5\n"),
+            ],
+        );
+        assert_eq!(errors, Vec::<String>::new());
+        let glow = |skin: &Skin, app: &str| skin.app[app]["glow"].as_integer();
+        assert_eq!(glow(&skins[0], "mine"), Some(3));
+        assert_eq!(glow(&skins[0], "other"), Some(1));
+        // The skin's own section is kept whole.
+        assert_eq!(glow(&skins[1], "mine"), Some(2));
+        assert!(skins[1].app["mine"].get("dim").is_none());
+    }
+
+    #[test]
+    fn mistakes_in_add_ons_are_told_and_the_rest_still_load() {
+        let mut skins = [Skin::parse("format = 1\nname = \"Plain\"\nbase = \"dark\"\n").unwrap()];
+        let errors = add_ons(
+            &mut skins,
+            &[
+                ("broken.toml", "[oops"),
+                ("gone.toml", "skin = \"Gone\"\n"),
+                (
+                    "shared.toml",
+                    "skin = \"Plain\"\n[colors]\ntext = \"#010203\"\n[app.mine]\nglow = 1\n",
+                ),
+            ],
+        );
+        assert_eq!(errors.len(), 3, "{errors:?}");
+        assert!(errors[0].starts_with("add-on broken.toml: "));
+        assert_eq!(errors[1], "add-on gone.toml: no skin called \"Gone\"");
+        assert_eq!(
+            errors[2],
+            "add-on shared.toml: unknown key `colors` ignored"
+        );
+        assert_eq!(skins[0].colors.text, None);
+        assert!(skins[0].app.contains_key("mine"));
     }
 
     #[test]

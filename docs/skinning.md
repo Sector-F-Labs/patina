@@ -174,4 +174,29 @@ let (mine, warnings) = chosen.app_section::<MySkin>("myapp")?;  // your [app.mya
 ```
 
 Name your section after your app, and use role names for its keys, the way the shared sections
-do. The gallery's Skin menu (`examples/gallery.rs`) is a complete example.
+do.
+
+To colour your parts in Patina's built-in skins, which don't have your section, lay an add-on over
+each one that needs it. It's a TOML file in your app, naming the skin, with your section as a skin
+has it:
+
+```toml
+# skins/everforest-dark.toml
+skin = "Everforest Dark"
+
+[app.myapp]
+needle = "#E69875"
+```
+
+```rust
+const ADD_ONS: &[(&str, &str)] =
+    &[("everforest-dark.toml", include_str!("../skins/everforest-dark.toml"))];
+
+let (mut skins, mut errors) = skin::load_all(&built_ins, &dirs);
+errors.extend(skin::add_ons(&mut skins, ADD_ONS));     // app_section finds them from here on
+```
+
+An add-on only adds `[app.*]` sections: it can't change the shared ones, and a skin with its own
+`[app.myapp]` keeps that, so a user's skin has the last word.
+
+The gallery's Skin menu (`examples/gallery.rs`) is a complete example.
