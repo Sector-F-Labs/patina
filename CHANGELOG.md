@@ -11,6 +11,12 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- **`skin::add_ons`** lays an app's own TOML files over the skins they name, so an app can colour
+  its parts in Patina's built-in skins without a change to Patina (ADR-0049). Nothing to change in
+  an app.
+
 ## 0.1.28 — 2026-12-24
 
 ### Changed

@@ -14,6 +14,8 @@ Implemented by `patina::skin`. The format is documented in
   bold palette keeps the shapes calm ([ADR-0007](../docs/adr/0007-unity-in-variety.md)).
 - **Same files in every app:** a `format` version, shared `[colors]`, `[controls]` and `[window]`
   sections, and one `[app.<bin>]` section per app, read with `skin.app_section::<T>("<bin>")`.
+  An app colours its parts in Patina's built-in skins with add-ons, a file per skin laid over it by
+  `skin::add_ons` ([ADR-0049](../docs/adr/0049-an-app-lays-add-ons-over-patina-s-skins.md)).
   Keys are named for a role (`surface`, `pressed`, `title_bar`), not for a widget or a feature.
   A skin may add a `[dark]` face to follow the desktop
   ([ADR-0039](../docs/adr/0039-a-skin-can-follow-the-desktop-s-style.md)).
