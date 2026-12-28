@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.31 — 2026-12-28
+
 ### Added
 
 - `frame::windows::size`, for a window opened from another: as big as that one, or the app's usual
