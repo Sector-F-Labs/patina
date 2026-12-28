@@ -372,7 +372,7 @@ pub(super) mod wayland {
     }
 
     /// `surface` is gone: a new window's may have its address.
-    #[cfg(feature = "child-windows")]
+    #[cfg(any(feature = "child-windows", feature = "windows"))]
     pub(in crate::frame) fn forget(surface: usize) {
         if let Some(done) = DONE.lock().unwrap().as_mut() {
             done.remove(&surface);

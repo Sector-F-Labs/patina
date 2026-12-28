@@ -33,6 +33,9 @@ Implemented by `patina::frame`. The title bar's contents are in [title-bar.md](t
 - **A second window says where it opens and asks for its own shadow,** with `frame::child`: a
   deferred viewport in an app started through `child::run_native`
   ([ADR-0048](../docs/adr/0048-an-app-s-second-window-says-where-it-opens-and-asks-for-its-shadow.md)).
+- **Windows that are equals share a process,** with `frame::windows`: no window is the main one,
+  the app runs until the last closes, and closing one never loses unsaved work
+  ([ADR-0050](../docs/adr/0050-a-tab-dragged-out-is-a-window-of-its-own-in-one-process.md)).
 
 ## Wiring the frame
 

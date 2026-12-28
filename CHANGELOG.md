@@ -11,6 +11,16 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.30 — 2026-12-28
+
+### Added
+
+- **Tabs that drag out into windows** (ADR-0050): `TabStrip::detachable` calls the app with a tab
+  dropped outside the window, and puts "Move to New Window" in its menu. `patina::frame::windows`,
+  with the `windows` feature, opens it: start the app with `windows::run_native` in place of
+  eframe's, call `windows::open` with what the tab holds, and offer it only where
+  `windows::available()` (Linux and FreeBSD). Nothing to change in an app without them.
+
 ## 0.1.29 — 2026-12-26
 
 ### Added

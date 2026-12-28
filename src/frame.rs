@@ -22,12 +22,15 @@
 //!    in from other apps on Wayland, which winit doesn't (`release_grab` hands them on).
 //!
 //! An app with a second window starts through `child::run_native`, so that one can say where it
-//! opens and have a shadow too (the `child-windows` feature).
+//! opens and have a shadow too (the `child-windows` feature). An app whose windows are equals, as
+//! when a tab is dragged out into one, starts through `windows::run_native` (the `windows` feature).
 
 #[cfg(feature = "child-windows")]
 pub mod child;
 pub mod drops;
 pub mod shadow;
+#[cfg(feature = "windows")]
+pub mod windows;
 
 use egui::{Color32, CursorIcon, Id, Order, ResizeDirection, Sense, Stroke, ViewportCommand, vec2};
 

@@ -98,6 +98,7 @@ pub struct TabStrip<'a, T: AsRef<str>> {
     own_menu: Option<&'a mut OwnMenu<'a>>,
     own_tooltip: Option<&'a mut OwnTooltip<'a>>,
     moved: Option<&'a mut Moved<'a>>,
+    detached: Option<&'a mut Detached<'a>>,
     launchers: &'a [bool],
     busy: &'a [bool],
     groups: &'a [usize],
@@ -112,6 +113,12 @@ pub type OwnMenu<'a> = dyn FnMut(usize, egui::Pos2) + 'a;
 pub type OwnTooltip<'a> = dyn FnMut(usize, Rect) + 'a;
 /// Moves tab `from` to `to` (see [`TabStrip::movable`]).
 pub type Moved<'a> = dyn FnMut(usize, usize) + 'a;
+/// Takes tab `usize` out of the window (see [`TabStrip::detachable`]).
+pub type Detached<'a> = dyn FnMut(usize) + 'a;
+
+/// How far outside the window a tab is dropped to leave it: the tabs are at
+/// its top edge, where a drag along them easily strays over.
+const OUTSIDE: f32 = 16.0;
 
 impl<'a, T: AsRef<str>> TabStrip<'a, T> {
     pub fn new(titles: &'a [T], shown: usize, style: &FrameStyle) -> Self {
@@ -131,6 +138,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             own_menu: None,
             own_tooltip: None,
             moved: None,
+            detached: None,
             launchers: &[],
             busy: &[],
             groups: &[],
@@ -184,6 +192,15 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
     /// its tabs; a drop where the tab already was calls nothing.
     pub fn movable(mut self, moved: &'a mut Moved<'a>) -> Self {
         self.moved = Some(moved);
+        self
+    }
+
+    /// A tab can be dragged out of the window, and has "Move to New Window" in
+    /// its menu (ADR-0050): called with the tab when it's dropped outside, or
+    /// that is chosen, for the app to open it in a window of its own, as with
+    /// `frame::windows::open`. Not for a window's only tab, which has one.
+    pub fn detachable(mut self, detached: &'a mut Detached<'a>) -> Self {
+        self.detached = Some(detached);
         self
     }
 
@@ -317,6 +334,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         let mut own_menu = self.own_menu.take();
         let mut own_tooltip = self.own_tooltip.take();
         let mut moved = self.moved.take();
+        let mut detached = self.detached.take().filter(|_| self.titles.len() > 1);
         let global = ui.ctx().global_style();
         // The panel's colour, else the field colour; where both are the
         // bar's, as in Ink, the selection's, with its text.
@@ -373,7 +391,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
             .noun
             .map_or_else(|| crate::fl!("tab-noun"), str::to_string);
         let close_label = crate::fl!("tab-close", noun = noun.as_str());
-        let sense = if moved.is_some() {
+        let sense = if moved.is_some() || detached.is_some() {
             egui::Sense::click_and_drag()
         } else {
             egui::Sense::click()
@@ -437,7 +455,7 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 {
                     open(i, at);
                 }
-            } else if self.new_tab || self.closable || menu.is_some() {
+            } else if self.new_tab || self.closable || menu.is_some() || detached.is_some() {
                 crate::menu::context(&response, |ui| {
                     if self.new_tab
                         && ui
@@ -450,6 +468,12 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                     if let Some(menu) = menu.as_mut() {
                         menu(ui, i);
                     }
+                    if let Some(detached) = detached.as_mut()
+                        && ui.button(crate::fl!("tab-detach")).clicked()
+                    {
+                        detached(i);
+                        ui.close();
+                    }
                     if self.closable && ui.button(&close_label).clicked() {
                         action = Some(TabAction::Close(i));
                         ui.close();
@@ -457,10 +481,21 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
                 });
             }
         }
-        if let (Some(moved), Some((from, dropped))) = (moved.as_mut(), dragged)
-            && let Some(pointer) = ui.ctx().pointer_latest_pos()
-        {
+        // Where the pointer is, or was if it left the window as the button was let go.
+        let pointer = ui.input(|i| i.pointer.interact_pos());
+        if let (Some(_), Some(_)) = (pointer, dragged) {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        }
+        let outside = pointer.is_some_and(|p| {
+            detached.is_some() && !ui.ctx().content_rect().expand(OUTSIDE).contains(p)
+        });
+        if outside {
+            if let (Some(detached), Some((from, true))) = (detached.as_mut(), dragged) {
+                detached(from);
+            }
+        } else if let (Some(moved), Some((from, dropped))) = (moved.as_mut(), dragged)
+            && let Some(pointer) = pointer
+        {
             let horizontal = ui.layout().is_horizontal();
             let along = |p: egui::Pos2| if horizontal { p.x } else { p.y };
             // The gap the pointer is nearest: before the first tab whose
@@ -1289,6 +1324,83 @@ mod tests {
         // And a click is still a click.
         movable(&ctx, vec![button(tab.center(), true)]);
         assert_eq!(movable(&ctx, vec![button(tab.center(), false)]), None);
+    }
+
+    /// A frame of tabs that can be moved and dragged out: what was moved, and
+    /// what was dropped outside.
+    type Dropped = (Option<(usize, usize)>, Option<usize>);
+    fn detachable(ctx: &egui::Context, titles: &[&str], events: Vec<Event>) -> Dropped {
+        let time = TIME.with(|t| {
+            t.set(t.get() + 0.05);
+            t.get()
+        });
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(
+                pos2(0.0, 0.0),
+                egui::vec2(800.0, 600.0),
+            )),
+            events,
+            time: Some(time),
+            ..Default::default()
+        };
+        let (mut to, mut out) = (None, None);
+        let _ = ctx.run_ui(input, |ui| {
+            ui.horizontal(|ui| {
+                let style = FrameStyle::from_visuals(ui.visuals());
+                TabStrip::new(titles, 0, &style)
+                    .movable(&mut |a, b| to = Some((a, b)))
+                    .detachable(&mut |i| out = Some(i))
+                    .show(ui);
+            });
+        });
+        (to, out)
+    }
+
+    /// Drags the middle of tab `i` to `to` and lets go, the pointer leaving
+    /// the window in the same frame if `gone`.
+    fn drag_out(titles: &[&str], i: usize, to: egui::Pos2, gone: bool) -> Dropped {
+        let ctx = egui::Context::default();
+        detachable(&ctx, titles, vec![]);
+        let from = ctx.read_response(ids(i).0).unwrap().rect.center();
+        detachable(&ctx, titles, vec![Event::PointerMoved(from)]);
+        detachable(&ctx, titles, vec![button(from, true)]);
+        for step in 1..=4 {
+            let at = from.lerp(to, step as f32 / 4.0);
+            let held = detachable(&ctx, titles, vec![Event::PointerMoved(at)]);
+            assert_eq!(held, (None, None), "nothing until it's let go");
+        }
+        let mut events = vec![button(to, false)];
+        if gone {
+            events.push(Event::PointerGone);
+        }
+        detachable(&ctx, titles, events)
+    }
+
+    #[test]
+    fn a_tab_dropped_outside_the_window_leaves_it() {
+        let two = ["one", "two"];
+        for gone in [false, true] {
+            assert_eq!(
+                drag_out(&two, 0, pos2(1000.0, 300.0), gone),
+                (None, Some(0)),
+                "and isn't moved along the strip, though it's past the other"
+            );
+            assert_eq!(
+                drag_out(&two, 1, pos2(100.0, -200.0), gone),
+                (None, Some(1))
+            );
+        }
+    }
+
+    #[test]
+    fn a_tab_stays_when_dropped_inside_or_barely_out_or_alone() {
+        let two = ["one", "two"];
+        assert_eq!(drag_out(&two, 1, pos2(400.0, 300.0), false).1, None);
+        assert_eq!(drag_out(&two, 0, pos2(60.0, -8.0), false).1, None);
+        assert_eq!(
+            drag_out(&["one"], 0, pos2(1000.0, 300.0), false),
+            (None, None)
+        );
     }
 
     #[test]
