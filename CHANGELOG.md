@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.30 — 2026-12-28
+
 ### Added
 
 - **Tabs that drag out into windows** (ADR-0050): `TabStrip::detachable` calls the app with a tab
