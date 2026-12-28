@@ -34,6 +34,9 @@ webview = ["dep:cef"]
 # A second window that asks for its place and its shadow on Wayland (patina::frame::child,
 # ADR-0048): run_native, in place of eframe's.
 child-windows = ["dep:eframe", "dep:winit", "dep:wayland-protocols", "dep:wayland-scanner"]
+# Several equal windows in one process (patina::frame::windows, ADR-0050): run_native, in place of
+# eframe's, and open.
+windows = ["dep:eframe", "dep:winit"]
 
 [dependencies]
 egui = "0.35"

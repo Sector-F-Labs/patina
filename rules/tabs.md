@@ -45,6 +45,10 @@ area, [ADR-0046](../docs/adr/0046-a-pane-area-of-tiled-panes-with-pane-tabs.md))
   - `.movable(...)` lets tabs be dragged into a new order; `.launchers(&[bool])` draws tabs that
     start something as their icon alone at half strength
     ([ADR-0021](../docs/adr/0021-tabs-that-move-and-launchers.md)).
+  - `.detachable(...)` lets a tab be dragged out of the window, or moved by its menu, into one of
+    its own. For tabs that are documents or sessions, not fixed views. The tab moves as it is, a
+    program in it running on and unsaved text kept
+    ([ADR-0050](../docs/adr/0050-a-tab-dragged-out-is-a-window-of-its-own-in-one-process.md)).
 
 ## Pane tabs
 

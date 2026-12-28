@@ -128,11 +128,12 @@ pub(crate) fn incoming(list: Option<&str>, text: Option<&str>) -> Option<Incomin
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-mod wayland {
-    use std::collections::HashSet;
+pub(super) mod wayland {
+    use std::collections::HashMap;
     use std::io::Read;
     use std::os::fd::AsFd;
-    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{Arc, Mutex};
 
     use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
     use wayland_backend::sys::client::{Backend, ObjectId};
@@ -158,8 +159,22 @@ mod wayland {
     /// More than this isn't taken, so a huge drag can't fill memory.
     const LIMIT: u64 = 8 << 20;
 
-    /// Windows already started for, by their `wl_surface`.
-    static DONE: Mutex<Option<HashSet<usize>>> = Mutex::new(None);
+    /// Windows already started for, by their `wl_surface`, each with what tells
+    /// its thread that it has closed.
+    static DONE: Mutex<Option<HashMap<usize, Arc<AtomicBool>>>> = Mutex::new(None);
+
+    /// `surface` is gone: a new window's may have its address.
+    #[cfg(feature = "windows")]
+    pub(in crate::frame) fn forget(surface: usize) {
+        if let Some(closed) = DONE
+            .lock()
+            .unwrap()
+            .as_mut()
+            .and_then(|d| d.remove(&surface))
+        {
+            closed.store(true, Ordering::Relaxed);
+        }
+    }
 
     pub(super) fn receive(ctx: &egui::Context, window: &(impl HasWindowHandle + HasDisplayHandle)) {
         let (Ok(display), Ok(surface)) = (window.display_handle(), window.window_handle()) else {
@@ -171,12 +186,19 @@ mod wayland {
             return;
         };
         let key = surface.surface.as_ptr() as usize;
-        if !DONE.lock().unwrap().get_or_insert_default().insert(key) {
-            return;
+        let closed = Arc::new(AtomicBool::new(false));
+        {
+            let mut done = DONE.lock().unwrap();
+            let done = done.get_or_insert_default();
+            if done.contains_key(&key) {
+                return;
+            }
+            done.insert(key, closed.clone());
         }
         // SAFETY: the pointers come from the window's own handles, which are
         // alive as `window` is borrowed.
-        if let Err(e) = unsafe { start(ctx, display.display.as_ptr(), surface.surface.as_ptr()) } {
+        let (display, surface) = (display.display.as_ptr(), surface.surface.as_ptr());
+        if let Err(e) = unsafe { start(ctx, display, surface, closed) } {
             eprintln!("patina: no drops from other apps: {e}");
         }
     }
@@ -194,6 +216,7 @@ mod wayland {
         ctx: egui::Context,
         /// The drag over the window, if it's one we take.
         hover: Option<WlDataOffer>,
+        closed: Arc<AtomicBool>,
     }
 
     /// # Safety
@@ -202,6 +225,7 @@ mod wayland {
         ctx: &egui::Context,
         display: *mut std::ffi::c_void,
         surface: *mut std::ffi::c_void,
+        closed: Arc<AtomicBool>,
     ) -> Result<(), String> {
         let backend = unsafe { Backend::from_foreign_display(display.cast()) };
         let conn = Connection::from_backend(backend);
@@ -225,6 +249,7 @@ mod wayland {
             queue,
             ctx: ctx.clone(),
             hover: None,
+            closed,
         };
         events.roundtrip(&mut state).map_err(|e| e.to_string())?;
         std::thread::Builder::new()
@@ -232,7 +257,9 @@ mod wayland {
             .spawn(move || {
                 // Keeps the device and manager alive with the thread.
                 let _keep = (_device, manager);
-                while events.blocking_dispatch(&mut state).is_ok() {}
+                while !state.closed.load(Ordering::Relaxed)
+                    && events.blocking_dispatch(&mut state).is_ok()
+                {}
             })
             .map_err(|e| e.to_string())?;
         Ok(())
@@ -311,7 +338,9 @@ mod wayland {
                         .and_then(|i| i.types.lock().ok().map(|t| t.clone()));
                     let mime = types.as_deref().and_then(usable).map(str::to_owned);
                     match mime {
-                        Some(mime) if surface == state.window => {
+                        Some(mime)
+                            if surface == state.window && !state.closed.load(Ordering::Relaxed) =>
+                        {
                             offer.accept(serial, Some(mime));
                             offer.set_actions(DndAction::Copy, DndAction::Copy);
                             state.hover = Some(offer);

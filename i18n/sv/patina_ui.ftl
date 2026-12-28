@@ -14,6 +14,7 @@ window-restore = Återställ
 tab-noun = Flik
 tab-new = Ny { $noun }
 tab-close = Stäng { $noun }
+tab-detach = Flytta till nytt fönster
 tab-new-hint = Ny flik (Ctrl+T)
 
 ## Flikar i en ruta, deras meny

@@ -14,6 +14,7 @@ window-restore = Restore
 tab-noun = Tab
 tab-new = New { $noun }
 tab-close = Close { $noun }
+tab-detach = Move to New Window
 tab-new-hint = New Tab (Ctrl+T)
 
 ## Pane tabs' menus
