@@ -76,6 +76,7 @@ mechanics of adding one. Patina apps should keep ADRs the same way
 | [0032](0032-dialog-buttons-are-the-title-bar-s-size.md) | Dialog buttons are the title bar's size: `patina::dialog` | Accepted |
 | [0040](0040-apps-ask-wgpu-for-small-memory-blocks.md) | Apps ask wgpu for small memory blocks: `frame::wgpu` | Accepted |
 | [0041](0041-a-web-page-is-a-widget-chromium-drawn-into-a-texture.md) | A web page is a widget: Chromium's engine (CEF) drawn into a texture, `patina::webview` | Accepted |
+| [0051](0051-a-tab-leaving-its-window-is-a-window-in-the-pointers-hold.md) | A tab leaving its window is a window in the pointer's hold: `set_held` in `patina-window-v1` | Accepted |
 | [0050](0050-a-tab-dragged-out-is-a-window-of-its-own-in-one-process.md) | A tab dragged out is a window of its own, in one process: `TabStrip::detachable`, `patina::frame::windows` | Accepted |
 | [0049](0049-an-app-lays-add-ons-over-patina-s-skins.md) | An app lays add-ons over Patina's skins: `skin::add_ons` | Accepted |
 | [0048](0048-an-app-s-second-window-says-where-it-opens-and-asks-for-its-shadow.md) | An app's second window says where it opens, and asks for its shadow: `patina::frame::child` | Accepted |

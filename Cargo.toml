@@ -1,6 +1,6 @@
 [package]
 name = "patina-ui"
-version = "0.1.30"
+version = "0.1.31"
 edition = "2024"
 license = "BSD-3-Clause"
 description = "Patina: the window frame, components and design language shared by Photograph, UnAmp and other egui desktop apps"
@@ -36,7 +36,7 @@ webview = ["dep:cef"]
 child-windows = ["dep:eframe", "dep:winit", "dep:wayland-protocols", "dep:wayland-scanner"]
 # Several equal windows in one process (patina::frame::windows, ADR-0050): run_native, in place of
 # eframe's, and open.
-windows = ["dep:eframe", "dep:winit"]
+windows = ["dep:eframe", "dep:winit", "dep:wayland-scanner"]
 
 [dependencies]
 egui = "0.35"

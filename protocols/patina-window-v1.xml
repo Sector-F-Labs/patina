@@ -3,7 +3,7 @@
   <copyright>
     Copyright 2026 Divan Visagie. BSD-3-Clause, as Patina is.
   </copyright>
-  <interface name="patina_window_manager_v1" version="1">
+  <interface name="patina_window_manager_v1" version="2">
     <description summary="where a window asks to open">
       Wayland gives an app no say in where its windows open. This lets it ask
       for a place by name, without coordinates; the compositor, or what decides
@@ -26,6 +26,22 @@
       </description>
       <arg name="surface" type="object" interface="wl_surface" summary="the window's surface"/>
       <arg name="opening" type="uint" enum="opening"/>
+    </request>
+    <request name="set_held" since="2">
+      <description summary="open a window held by the pointer">
+        For a part of a window dragged out to be one of its own, as a tab. The
+        window opens with its point x, y under the pointer and moves with it,
+        as after xdg_toplevel.move, until the button is let go. Let go of
+        before the window first shows, it opens with that point where the
+        pointer was then.
+
+        It has to come before the window's first buffer is committed. It's for
+        the client whose surface the button went down on; from another, or with
+        no button pressed since, the window opens as if this wasn't sent.
+      </description>
+      <arg name="surface" type="object" interface="wl_surface" summary="the window's surface"/>
+      <arg name="x" type="int" summary="surface-local"/>
+      <arg name="y" type="int" summary="surface-local"/>
     </request>
   </interface>
 </protocol>

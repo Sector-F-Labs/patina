@@ -196,9 +196,16 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
     }
 
     /// A tab can be dragged out of the window, and has "Move to New Window" in
-    /// its menu (ADR-0050): called with the tab when it's dropped outside, or
-    /// that is chosen, for the app to open it in a window of its own, as with
-    /// `frame::windows::open`. Not for a window's only tab, which has one.
+    /// its menu (ADR-0050): called with the tab for the app to open it in a
+    /// window of its own, with `frame::windows::open`. Not for a window's only
+    /// tab, which has one.
+    ///
+    /// The tab is drawn under the pointer while it's dragged. On the Patina
+    /// desktop it's called as the tab leaves the window, and what the app opens
+    /// then is in the pointer's hold, by the tab, until it's let go of
+    /// (ADR-0051); the app's `raw_input_hook` has to call
+    /// [`frame::release_grab`](crate::frame::release_grab), as for moving the
+    /// window. Elsewhere it's called when the tab is dropped outside.
     pub fn detachable(mut self, detached: &'a mut Detached<'a>) -> Self {
         self.detached = Some(detached);
         self
@@ -489,9 +496,34 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         let outside = pointer.is_some_and(|p| {
             detached.is_some() && !ui.ctx().content_rect().expand(OUTSIDE).contains(p)
         });
+        if let (Some(pointer), Some((from, false)), true) = (pointer, dragged, detached.is_some()) {
+            let hold = ui
+                .input(|i| i.pointer.press_origin())
+                .map_or(egui::Vec2::ZERO, |p| p - places[from].min);
+            carried(
+                ui,
+                self.titles[from].as_ref(),
+                places[from],
+                pointer - hold,
+                shown,
+                shown_ink,
+            );
+        }
         if outside {
-            if let (Some(detached), Some((from, true))) = (detached.as_mut(), dragged) {
-                detached(from);
+            if let (Some(detached), Some((from, dropped))) = (detached.as_mut(), dragged) {
+                #[cfg(feature = "windows")]
+                if !dropped && crate::frame::windows::can_hold() {
+                    // Its window has it as the first tab, held by the same spot.
+                    let press = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
+                    let along = (press.x - places[from].left()).clamp(0.0, 180.0);
+                    let point = egui::pos2(places[0].left() + along, press.y);
+                    let point = (point.to_vec2() * ui.ctx().zoom_factor()).to_pos2();
+                    crate::frame::windows::hold(ui.ctx(), point);
+                    detached(from);
+                }
+                if dropped {
+                    detached(from);
+                }
             }
         } else if let (Some(moved), Some((from, dropped))) = (moved.as_mut(), dragged)
             && let Some(pointer) = pointer
@@ -549,6 +581,22 @@ impl<'a, T: AsRef<str>> TabStrip<'a, T> {
         }
         action
     }
+}
+
+/// A tab in the pointer's hold, over everything, its corner at `at`.
+fn carried(ui: &egui::Ui, title: &str, place: Rect, at: egui::Pos2, fill: Color32, ink: Color32) {
+    let rect = Rect::from_min_size(at, place.size());
+    let layer = egui::LayerId::new(egui::Order::Tooltip, Id::new("patina_tab_carried"));
+    let painter = ui.ctx().layer_painter(layer);
+    let edge = ui.visuals().window_stroke;
+    painter.rect(rect, 6.0, fill, edge, egui::StrokeKind::Inside);
+    let title = egui::WidgetText::from(egui::RichText::new(title).color(ink)).into_galley(
+        ui,
+        Some(egui::TextWrapMode::Truncate),
+        (rect.width() - 16.0).max(0.0),
+        egui::TextStyle::Body,
+    );
+    painter.galley(rect.center() - title.size() / 2.0, title, ink);
 }
 
 /// What a tab draws: its `mark` and `text`, centred together, in `ink`, on

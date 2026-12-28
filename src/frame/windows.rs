@@ -56,6 +56,42 @@ pub fn open(name: &str, options: eframe::NativeOptions, creator: eframe::AppCrea
     let _ = (name, options, creator);
 }
 
+/// Whether a window can open in the pointer's hold, with the button still down
+/// from another's: the desktop has version 2 of `patina-window-v1`, as the Patina
+/// desktop does.
+pub(crate) fn can_hold() -> bool {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    return host::running() && holding::available();
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    false
+}
+
+/// The window [`open`]ed next, before this frame is done, is to be held by the
+/// pointer at `point` of it, in the window's logical pixels, and move with it
+/// until the button is let go. `ctx`'s window, where the button went down, is
+/// done with the pointer.
+pub(crate) fn hold(ctx: &egui::Context, point: egui::Pos2) {
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    host::HOLDING.set(Some((point.x.round() as i32, point.y.round() as i32)));
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
+    let _ = point;
+    super::pointer_taken(ctx);
+}
+
+/// The size for a window [`open`]ed from `ctx`'s: the same, but `usual` where
+/// that one fills the screen.
+pub fn size(ctx: &egui::Context, usual: egui::Vec2) -> egui::Vec2 {
+    let fills = ctx.input(|i| {
+        let window = i.viewport();
+        window.maximized == Some(true) || window.fullscreen == Some(true)
+    });
+    if fills {
+        usual
+    } else {
+        ctx.content_rect().size() * ctx.zoom_factor()
+    }
+}
+
 /// Closes every window once this frame is done, shown or not (a hidden one
 /// draws no frame to close itself in). Each app is saved and dropped as when
 /// its own window closes; nothing is asked. Does nothing where windows aren't
@@ -88,6 +124,85 @@ pub fn run_native(
     eframe::run_native(name, options, creator)
 }
 
+/// Asks the compositor to put a new window in the pointer's hold.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+mod holding {
+    use std::cell::RefCell;
+
+    use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+    use wayland_backend::sys::client::{Backend, ObjectId};
+    use wayland_client::{
+        Connection, Dispatch, Proxy, QueueHandle, delegate_noop,
+        globals::{GlobalListContents, registry_queue_init},
+        protocol::{wl_registry::WlRegistry, wl_surface::WlSurface},
+    };
+
+    use super::super::protocol::patina_window_manager_v1::PatinaWindowManagerV1;
+
+    struct Client;
+
+    thread_local! {
+        /// On the toolkit's connection, which is never closed (`run_native`).
+        static MANAGER: RefCell<Option<(Connection, PatinaWindowManagerV1)>> =
+            const { RefCell::new(None) };
+    }
+
+    pub(super) fn available() -> bool {
+        MANAGER.with_borrow(Option::is_some)
+    }
+
+    /// Looks for the protocol, once the first window has given the display.
+    pub(super) fn find(cc: &eframe::CreationContext<'_>) {
+        let Ok(RawDisplayHandle::Wayland(display)) = cc.display_handle().map(|d| d.as_raw()) else {
+            return;
+        };
+        // SAFETY: the event loop's display, which is never disconnected.
+        let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
+        let conn = Connection::from_backend(backend);
+        let Ok((globals, queue)) = registry_queue_init::<Client>(&conn) else {
+            return;
+        };
+        let manager = globals.bind::<PatinaWindowManagerV1, _, _>(&queue.handle(), 2..=2, ());
+        if let Ok(manager) = manager {
+            MANAGER.set(Some((conn, manager)));
+        }
+    }
+
+    /// Before the window's first frame.
+    pub(super) fn ask(cc: &eframe::CreationContext<'_>, (x, y): (i32, i32)) {
+        let Ok(RawWindowHandle::Wayland(window)) = cc.window_handle().map(|w| w.as_raw()) else {
+            return;
+        };
+        MANAGER.with_borrow(|manager| {
+            let Some((conn, manager)) = manager else {
+                return;
+            };
+            // SAFETY: the surface of the window being made, on this connection.
+            let id = unsafe {
+                ObjectId::from_ptr(WlSurface::interface(), window.surface.as_ptr().cast())
+            };
+            if let Ok(surface) = id.and_then(|id| WlSurface::from_id(conn, id)) {
+                manager.set_held(&surface, x, y);
+                let _ = conn.flush();
+            }
+        });
+    }
+
+    impl Dispatch<WlRegistry, GlobalListContents> for Client {
+        fn event(
+            _: &mut Self,
+            _: &WlRegistry,
+            _: <WlRegistry as Proxy>::Event,
+            _: &GlobalListContents,
+            _: &Connection,
+            _: &QueueHandle<Self>,
+        ) {
+        }
+    }
+
+    delegate_noop!(Client: PatinaWindowManagerV1);
+}
+
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 mod host {
     use std::cell::{Cell, RefCell};
@@ -108,9 +223,13 @@ mod host {
         name: String,
         options: eframe::NativeOptions,
         creator: eframe::AppCreator<'static>,
+        /// The point of it to open under the pointer, held.
+        held: Option<(i32, i32)>,
     }
 
     thread_local! {
+        /// The next window opened in this frame is to be held (`super::hold`).
+        pub(super) static HOLDING: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
         static RUNNING: Cell<bool> = const { Cell::new(false) };
         static QUITTING: Cell<bool> = const { Cell::new(false) };
         static OPENING: RefCell<Vec<Opening>> = const { RefCell::new(Vec::new()) };
@@ -138,6 +257,7 @@ mod host {
                 name: name.into(),
                 options,
                 creator,
+                held: HOLDING.take(),
             })
         });
     }
@@ -155,7 +275,11 @@ mod host {
         // drops (`frame::drops`) still read. The process is about to end anyway,
         // and winit makes only one event loop in it.
         let event_loop: &'static mut EventLoop<UserEvent> = Box::leak(Box::new(builder.build()?));
-        let first = Hosted::create(name, options, creator, event_loop);
+        let creator: eframe::AppCreator<'_> = Box::new(|cc| {
+            super::holding::find(cc);
+            creator(cc)
+        });
+        let first = Hosted::create(name, options, creator, None, event_loop);
         // eframe keeps an error of its own to itself here: the app never being
         // made is how one at the start shows.
         let made = first.window.clone();
@@ -172,8 +296,9 @@ mod host {
                 OPENING.take();
             }
             for o in OPENING.take() {
-                host.windows
-                    .push(Hosted::create(&o.name, o.options, o.creator, event_loop));
+                host.windows.push(Hosted::create(
+                    &o.name, o.options, o.creator, o.held, event_loop,
+                ));
             }
             if host.windows.is_empty() {
                 break Ok(());
@@ -211,11 +336,15 @@ mod host {
             name: &str,
             options: eframe::NativeOptions,
             creator: eframe::AppCreator<'a>,
+            held: Option<(i32, i32)>,
             event_loop: &EventLoop<UserEvent>,
         ) -> Self {
             let window = Rc::new(Cell::new(None));
             let made = window.clone();
             let creator: eframe::AppCreator<'a> = Box::new(move |cc| {
+                if let Some(point) = held {
+                    super::holding::ask(cc, point);
+                }
                 let app = creator(cc)?;
                 made.set(Some(id(cc)));
                 Ok(app)
@@ -282,6 +411,7 @@ mod host {
 
         /// Starts new windows, lets go of closed ones, and says when to wake.
         fn settle(&mut self, on: &ActiveEventLoop) {
+            HOLDING.set(None);
             for w in self.windows.iter_mut().filter(|w| !w.started) {
                 w.started = true;
                 w.run(on, |app| app.resumed(on));
