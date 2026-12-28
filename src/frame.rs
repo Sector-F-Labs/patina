@@ -28,6 +28,11 @@
 #[cfg(feature = "child-windows")]
 pub mod child;
 pub mod drops;
+#[cfg(all(
+    any(feature = "child-windows", feature = "windows"),
+    any(target_os = "linux", target_os = "freebsd")
+))]
+mod protocol;
 pub mod shadow;
 #[cfg(feature = "windows")]
 pub mod windows;
@@ -861,6 +866,16 @@ fn hand_to_compositor(ctx: &egui::Context, command: ViewportCommand) {
         ctx.data_mut(|d| d.insert_temp(grab_id(), pos));
     }
     ctx.send_viewport_cmd(command);
+}
+
+/// The compositor has taken the pointer for a window of ours, with the button
+/// still down: this one is done with it (see `hand_to_compositor`).
+#[cfg(feature = "windows")]
+pub(crate) fn pointer_taken(ctx: &egui::Context) {
+    let pos = ctx.input(|i| i.pointer.press_origin()).unwrap_or_default();
+    ctx.data_mut(|d| d.insert_temp(grab_id(), pos));
+    // For the frame that lets go.
+    ctx.request_repaint();
 }
 
 /// Adds the button release the compositor kept after a move or resize to the

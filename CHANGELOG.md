@@ -11,6 +11,22 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Added
+
+- `frame::windows::size`, for a window opened from another: as big as that one, or the app's usual
+  size where that one fills the screen.
+
+### Changed
+
+- **A detachable tab follows the pointer** (ADR-0051): it's drawn under it while dragged, and on
+  the Patina desktop it becomes its window as it leaves the old one, held by the pointer until it's
+  let go of. `TabStrip::detachable` is called then rather than on the drop.
+
+### Upgrading
+
+- An app with detachable tabs opens the window in the same frame as `detachable` is called, and
+  calls `frame::release_grab` in its `raw_input_hook`, as for a window moved by its title bar.
+
 ## 0.1.30 — 2026-12-28
 
 ### Added

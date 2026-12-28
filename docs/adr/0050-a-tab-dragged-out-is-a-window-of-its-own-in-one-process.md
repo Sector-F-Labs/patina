@@ -4,7 +4,8 @@ Date: 2026-12-28
 
 ## Status
 
-Accepted. The user asked for tabs in Teleprinter, Text Editor and the like to become windows when
+Accepted; on the Patina desktop the window opens in the pointer's hold since
+[0051](0051-a-tab-leaving-its-window-is-a-window-in-the-pointers-hold.md). The user asked for tabs in Teleprinter, Text Editor and the like to become windows when
 dragged out, as VS Code's do, and that it be Patina's.
 
 ## Context

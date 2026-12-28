@@ -36,7 +36,7 @@ webview = ["dep:cef"]
 child-windows = ["dep:eframe", "dep:winit", "dep:wayland-protocols", "dep:wayland-scanner"]
 # Several equal windows in one process (patina::frame::windows, ADR-0050): run_native, in place of
 # eframe's, and open.
-windows = ["dep:eframe", "dep:winit"]
+windows = ["dep:eframe", "dep:winit", "dep:wayland-scanner"]
 
 [dependencies]
 egui = "0.35"

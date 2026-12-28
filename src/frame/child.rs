@@ -110,22 +110,8 @@ mod wayland {
         window::WindowId,
     };
 
+    use super::super::protocol::patina_window_manager_v1::{Opening, PatinaWindowManagerV1};
     use super::{super::shadow, Opens};
-    use protocol::patina_window_manager_v1::{Opening, PatinaWindowManagerV1};
-
-    /// Patina's own protocol, from its XML.
-    #[allow(non_upper_case_globals, non_camel_case_types, unused, clippy::all)]
-    mod protocol {
-        use wayland_client;
-        use wayland_client::protocol::*;
-
-        pub mod __interfaces {
-            use wayland_client::protocol::__interfaces::*;
-            wayland_scanner::generate_interfaces!("./protocols/patina-window-v1.xml");
-        }
-        use self::__interfaces::*;
-        wayland_scanner::generate_client_code!("./protocols/patina-window-v1.xml");
-    }
 
     /// Whether winit will choose Wayland: its own test.
     pub(super) fn session() -> bool {
