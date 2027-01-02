@@ -11,6 +11,8 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.32 — 2027-01-02
+
 ### Fixed
 
 - **A modal's darkening stays within the window's rounded corners.** `frame::edges` rounds what
