@@ -1028,14 +1028,56 @@ fn rounded_fill(rect: egui::Rect, cr: egui::CornerRadius, fill: Color32) -> egui
     egui::Shape::convex_polygon(points, fill, Stroke::NONE)
 }
 
+/// Rounds what floats over the whole window, such as the darkening behind an
+/// `egui::Modal`, as the window's corners are. egui fills a plain rectangle
+/// there, which shows outside the corners.
+fn round_covers(ctx: &egui::Context, window: egui::Rect, radius: u8) {
+    fn fix(shape: &mut egui::Shape, window: egui::Rect, radius: u8) {
+        match shape {
+            egui::Shape::Rect(r)
+                if r.corner_radius == egui::CornerRadius::ZERO
+                    && r.rect.expand(0.5).contains_rect(window) =>
+            {
+                r.rect = r.rect.intersect(window);
+                r.corner_radius = egui::CornerRadius::same(radius);
+            }
+            egui::Shape::Vec(shapes) => {
+                for s in shapes {
+                    fix(s, window, radius);
+                }
+            }
+            _ => {}
+        }
+    }
+    let floating: Vec<egui::LayerId> = ctx.memory(|m| {
+        m.layer_ids()
+            .filter(|l| l.order != Order::Background)
+            .collect()
+    });
+    ctx.graphics_mut(|g| {
+        for layer in floating {
+            let Some(list) = g.get_mut(layer) else {
+                continue;
+            };
+            for i in 0..list.next_idx().0 {
+                list.mutate_shape(egui::layers::ShapeIdx(i), |c| {
+                    fix(&mut c.shape, window, radius);
+                });
+            }
+        }
+    });
+}
+
 /// The border and resize handles. Call after everything else is drawn, so
-/// the handles sit above the floating windows along the edges.
+/// the handles sit above the floating windows along the edges, and a modal's
+/// darkening is rounded as the window is.
 pub fn edges(ctx: &egui::Context, radius: u8, border: Color32) {
     if squared(ctx) {
         return;
     }
     let window = ctx.content_rect();
     round_short_corners(ctx, window);
+    round_covers(ctx, window, radius);
     let painter = ctx.layer_painter(egui::LayerId::new(
         Order::Foreground,
         Id::new("window_border"),
@@ -1197,6 +1239,36 @@ mod tests {
         // The bottom-left arc reaches the full radius up the side.
         let r = f32::from(WINDOW_RADIUS) + EPAINT_ROUNDING_TWEAK;
         assert!(path.points.contains(&egui::pos2(0.0, 600.0 - r)));
+    }
+
+    /// egui's modal darkened the window's corners outside their rounding.
+    #[test]
+    fn a_modal_darkens_only_within_the_windows_corners() {
+        let ctx = egui::Context::default();
+        let mut shapes = Vec::new();
+        // An area is measured, unseen, before it's drawn.
+        for _ in 0..3 {
+            let input = egui::RawInput {
+                screen_rect: Some(window()),
+                ..Default::default()
+            };
+            shapes = ctx
+                .run_ui(input, |ui| {
+                    egui::Modal::new(Id::new("modal")).show(ui.ctx(), |ui| ui.label("Hello"));
+                    edges(ui.ctx(), WINDOW_RADIUS, Color32::GRAY);
+                })
+                .shapes;
+        }
+        let over: Vec<_> = shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Rect(r) if r.rect == window() && r.fill.a() > 0 => {
+                    Some(r.corner_radius)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(over, [egui::CornerRadius::same(WINDOW_RADIUS)]);
     }
 
     #[test]
