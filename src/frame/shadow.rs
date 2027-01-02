@@ -120,7 +120,7 @@ pub fn tiles_rounded(style: Style, radius: f32) -> ([Tile; 8], [i32; 4]) {
     let share = |d: f32| 0.5 * erfc((d / (sigma * std::f32::consts::SQRT_2)) as f64) as f32;
     let [red, green, blue] = style.color.map(f32::from);
     let pixel = |across_x: Option<f32>, across_y: Option<f32>| {
-        let a = (style.opacity * across_x.map_or(1.0, &share) * across_y.map_or(1.0, &share))
+        let a = (style.opacity * across_x.map_or(1.0, share) * across_y.map_or(1.0, share))
             .clamp(0.0, 1.0);
         // B, G, R, A in memory, each colour premultiplied by the alpha.
         [

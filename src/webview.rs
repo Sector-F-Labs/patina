@@ -536,7 +536,7 @@ impl WebView {
         let ctx = ui.ctx().clone();
         do_message_loop_work();
         if let Some((mut bgra, w, h)) = with(|s| s.frame.take()) {
-            for p in bgra.chunks_exact_mut(4) {
+            for p in bgra.as_chunks_mut::<4>().0 {
                 p.swap(0, 2);
             }
             let image = egui::ColorImage::from_rgba_premultiplied([w, h], &bgra);

@@ -911,8 +911,8 @@ impl Editor {
             return None;
         }
         let mut paras = Vec::new();
-        for i in a.para..=b.para {
-            match &self.paras[i] {
+        for (i, para) in self.paras.iter().enumerate().take(b.para + 1).skip(a.para) {
+            match para {
                 Para::Text(line) => {
                     let len = doc::len(&line.spans);
                     let start = if i == a.para { a.col } else { 0 };
