@@ -11,6 +11,15 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+## 0.1.32 — 2027-01-02
+
+### Fixed
+
+- **A modal's darkening stays within the window's rounded corners.** `frame::edges` rounds what
+  floats over the whole window, which `egui::Modal` fills as a plain rectangle, so it showed as
+  black corners. Nothing to change in an app that calls `edges` last, as it should; one that drew
+  its own rounded darkening can go back to `egui::Modal`.
+
 ## 0.1.31 — 2026-12-28
 
 ### Added
