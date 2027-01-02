@@ -11,6 +11,13 @@ is added there in the same commit (ADR-0025).
 
 ## Unreleased
 
+### Fixed
+
+- **Small emoji are smooth.** egui has no mipmaps, so the font's 136 px images came out jagged at the
+  size of text. `emoji::paint`, and all that draws with it, now shrinks each to the pixels it's drawn
+  at. Nothing to change in an app; one that draws `emoji::texture` itself smaller than 136 px should
+  use `paint`.
+
 ## 0.1.32 — 2027-01-02
 
 ### Fixed

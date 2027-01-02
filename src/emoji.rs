@@ -18,6 +18,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2};
 use ttf_parser::gsub::SubstitutionSubtable;
 use ttf_parser::{Face, GlyphId, RasterImageFormat};
@@ -136,31 +137,46 @@ fn ligate(face: &Face, glyphs: &mut Vec<GlyphId>) {
     }
 }
 
-/// Textures made so far, per glyph; `None` for a glyph with no image.
+/// Textures made so far, per glyph and height in pixels (0 for the font's
+/// own size); `None` for a glyph with no image.
 #[derive(Clone, Default)]
-struct Cache(HashMap<Glyph, Option<TextureHandle>>);
+struct Cache(HashMap<(Glyph, u32), Option<TextureHandle>>);
 
-/// The glyph's image as a texture, made the first time and kept.
+/// The glyph's image as a texture, at the font's own size (136 px), made the
+/// first time and kept. To draw it smaller, [`paint`] is the one to use: egui
+/// has no mipmaps, so a texture shrunk as it's drawn comes out jagged.
 pub fn texture(ctx: &egui::Context, glyph: Glyph) -> Option<TextureHandle> {
+    sized(ctx, glyph, 0)
+}
+
+/// The glyph's image `height` pixels high, or the font's own size for 0.
+fn sized(ctx: &egui::Context, glyph: Glyph, height: u32) -> Option<TextureHandle> {
     let id = egui::Id::new("patina-emoji");
     let known = ctx.data_mut(|d| {
         d.get_temp_mut_or_default::<Cache>(id)
             .0
-            .get(&glyph)
+            .get(&(glyph, height))
             .cloned()
     });
     known.unwrap_or_else(|| {
-        let made = load(ctx, glyph);
+        let made = load(ctx, glyph, height);
         ctx.data_mut(|d| {
             d.get_temp_mut_or_default::<Cache>(id)
                 .0
-                .insert(glyph, made.clone())
+                .insert((glyph, height), made.clone())
         });
         made
     })
 }
 
-fn load(ctx: &egui::Context, glyph: Glyph) -> Option<TextureHandle> {
+fn load(ctx: &egui::Context, glyph: Glyph, height: u32) -> Option<TextureHandle> {
+    let image = picture(glyph, height)?;
+    let name = format!("emoji-{}-{height}", glyph.0);
+    Some(ctx.load_texture(name, image, TextureOptions::LINEAR))
+}
+
+/// The glyph's image, shrunk to `height` pixels (0 to leave it) by averaging.
+fn picture(glyph: Glyph, height: u32) -> Option<ColorImage> {
     let raster = face()?.glyph_raster_image(GlyphId(glyph.0), u16::MAX)?;
     if raster.format != RasterImageFormat::PNG {
         return None;
@@ -168,27 +184,56 @@ fn load(ctx: &egui::Context, glyph: Glyph) -> Option<TextureHandle> {
     let rgba = image::load_from_memory_with_format(raster.data, image::ImageFormat::Png)
         .ok()?
         .to_rgba8();
-    let image =
-        ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], &rgba);
-    // Drawn at a fraction of the 136 px strike: mipmaps keep it from aliasing.
-    let options = TextureOptions {
-        mipmap_mode: Some(egui::TextureFilter::Linear),
-        ..TextureOptions::LINEAR
-    };
-    Some(ctx.load_texture(format!("emoji-{}", glyph.0), image, options))
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let image = ColorImage::from_rgba_unmultiplied(size, &rgba);
+    if height == 0 || height >= rgba.height() {
+        return Some(image);
+    }
+    // Shrunk with the colours multiplied by their alpha, or the clear pixels' black would
+    // darken the edges.
+    let bytes = image.pixels.iter().flat_map(|c| c.to_array()).collect();
+    let whole = image::RgbaImage::from_raw(rgba.width(), rgba.height(), bytes)?;
+    let width = (rgba.width() * height).div_ceil(rgba.height()).max(1);
+    let small =
+        image::imageops::resize(&whole, width, height, image::imageops::FilterType::Triangle);
+    Some(ColorImage::from_rgba_premultiplied(
+        [width as usize, height as usize],
+        &small,
+    ))
 }
 
 /// Paints `glyph`'s image centred in `rect`, as large as fits. Nothing if
 /// the font has no image for it.
+///
+/// The image is shrunk to the size in pixels it's drawn at, once per size and kept, and sits on
+/// whole pixels, so it is smooth however small.
 pub fn paint(painter: &egui::Painter, glyph: Glyph, rect: Rect) {
-    let Some(texture) = texture(painter.ctx(), glyph) else {
+    let Some(whole) = strike(glyph) else {
         return;
     };
-    let size = texture.size_vec2();
-    let scale = (rect.width() / size.x).min(rect.height() / size.y);
-    let target = Rect::from_center_size(rect.center(), size * scale);
+    let scale = (rect.width() / whole.x).min(rect.height() / whole.y);
+    let pixels = painter.ctx().pixels_per_point();
+    let height = (whole.y * scale * pixels).round().max(1.0);
+    // At the font's size or more, its own image is the best there is.
+    let height = if height >= whole.y { 0 } else { height as u32 };
+    let Some(texture) = sized(painter.ctx(), glyph, height) else {
+        return;
+    };
+    let target = if height == 0 {
+        Rect::from_center_size(rect.center(), whole * scale)
+    } else {
+        let size = texture.size_vec2() / pixels;
+        let corner = rect.center() - size / 2.0;
+        Rect::from_min_size(corner.round_to_pixels(pixels), size)
+    };
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     painter.image(texture.id(), target, uv, Color32::WHITE);
+}
+
+/// The size of the font's image of `glyph`, in pixels.
+fn strike(glyph: Glyph) -> Option<egui::Vec2> {
+    let raster = face()?.glyph_raster_image(GlyphId(glyph.0), u16::MAX)?;
+    Some(vec2(f32::from(raster.width), f32::from(raster.height)))
 }
 
 /// A stretch of text: plain, or one emoji (a sequence) with its glyph.
@@ -519,6 +564,27 @@ mod tests {
         )));
         assert!(!usable(b"not a font"));
         assert!(usable(patina_emoji_font::FONT));
+    }
+
+    #[test]
+    fn a_small_emoji_is_averaged_from_the_whole_image() {
+        let g = glyph("🏁").unwrap();
+        let whole = picture(g, 0).unwrap();
+        let small = picture(g, 16).unwrap();
+        assert_eq!(small.size[1], 16);
+        // Averaging keeps how much there is of it, where picking pixels wouldn't.
+        let cover = |i: &ColorImage| {
+            i.pixels.iter().map(|p| f32::from(p.a())).sum::<f32>() / i.pixels.len() as f32
+        };
+        assert!((cover(&whole) - cover(&small)).abs() < 6.0);
+        // No colour is brighter than its alpha allows.
+        assert!(
+            small
+                .pixels
+                .iter()
+                .all(|p| p.r() <= p.a() && p.b() <= p.a())
+        );
+        assert_eq!(picture(g, 500).unwrap().size, whole.size, "never enlarged");
     }
 
     fn emoji_of(text: &str) -> Vec<&str> {
